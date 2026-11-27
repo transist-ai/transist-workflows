@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_validation_remediation_iteration
-version: 0.1.1
+version: 0.1.2
 modules:
   address_validation_report: {path: implementation.module.yaml}
   verify_candidate: {path: verify_candidate.module.yaml}

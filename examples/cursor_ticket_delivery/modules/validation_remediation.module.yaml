@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_validation_remediation_loop
-version: 0.1.1
+version: 0.1.2
 modules:
   run_validation_remediation_iteration: {path: validation_remediation_iteration.module.yaml}
 steps:

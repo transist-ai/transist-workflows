@@ -2,8 +2,13 @@
 
 import importlib.util
 import json
+import io
 from pathlib import Path
+import runpy
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = (
     Path(__file__).resolve().parents[1] / "modules/scripts/classify_verification.py"
@@ -70,6 +75,51 @@ class VerificationRoutingTests(unittest.TestCase):
         for value in bad_reports:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 classifier.classify(False, value)
+
+    def test_classifier_requires_complete_checks_and_records_pass(self) -> None:
+        managed = SCRIPT.with_name("managed_verification.py")
+        fingerprint = SCRIPT.with_name("candidate_fingerprint.py")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True)
+            (root / "file").write_text("candidate")
+            fp = runpy.run_path(str(fingerprint))["fingerprint"](directory)
+            receipt = {
+                "schema": "transist.verification.v1",
+                "status": "passed",
+                "candidate": fp,
+            }
+            # Managed documents live outside the candidate in production.
+            with tempfile.TemporaryDirectory() as documents:
+                report_path, receipt_path, approved = (
+                    Path(documents) / name for name in ("report", "receipt", "approved")
+                )
+                report_path.write_text(report([]))
+
+                def invoke():
+                    return classifier.main(
+                        [
+                            "passed=true",
+                            str(report_path),
+                            str(receipt_path),
+                            "managed",
+                            directory,
+                            str(managed),
+                            str(fingerprint),
+                            str(approved),
+                        ]
+                    )
+
+                receipt_path.write_text(json.dumps(receipt))
+                with patch("sys.stdout", new_callable=io.StringIO):
+                    self.assertEqual(invoke(), 0)
+                self.assertEqual(json.loads(approved.read_text())["route"], "passed")
+                approved.unlink()
+                receipt["status"] = "not_passed"
+                receipt_path.write_text(json.dumps(receipt))
+                with patch("sys.stderr", new_callable=io.StringIO):
+                    self.assertEqual(invoke(), 1)
+                self.assertFalse(approved.exists())
 
 
 if __name__ == "__main__":

@@ -265,7 +265,11 @@ class ReviewGuardTests(unittest.TestCase):
             call["module"]["inputs"]["stage_model"], "{{inputs.openspec_model}}"
         )
         self.assertEqual(
-            document("verify_candidate")["steps"][0]["with"]["model"],
+            next(
+                step
+                for step in document("verify_candidate")["steps"]
+                if step["id"] == "validate_changes"
+            )["with"]["model"],
             "{{inputs.stage_model}}",
         )
         self.assertNotIn("inputs", child)

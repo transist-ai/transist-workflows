@@ -32,3 +32,15 @@ and `inconclusive` for ambiguity or insufficient evidence. Give each a nonempty
 location and specific reason. Never misclassify a blocker as an implementation
 finding. Return an empty array only when `passed` is true. Include human-readable
 verdict, evidence and next steps outside the block.
+
+Read the `transist.verification.v1` receipt as check evidence. `unmanaged` means
+no managed checks ran. A `not_passed` verdict alone is not an implementation
+finding; identify a concrete implementation mismatch independently or report a
+blocker.
+
+## Style: be crispy, concise, laconic
+
+- Use terse bullets, one idea per bullet; keep paragraphs to three sentences.
+- Do not restate source documents or duplicate facts across artifacts.
+- Avoid filler, marketing, apologies and meta-commentary; write `- None` for empty sections.
+- Keep the validation report near 200 words with a one-line verdict.

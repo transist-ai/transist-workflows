@@ -40,7 +40,7 @@ class ReviewerContextWiringTests(unittest.TestCase):
                 self.assertNotEqual(step["id"], "initialize_reviewer_context")
                 if "module" in step:
                     self.assertLessEqual(
-                        set(step["module"].get("inputs", {})), {"stage_model"}
+                        set(step["module"].get("inputs", {})), {"stage_model", "phase"}
                     )
 
     def test_plan_implementation_exact_local_reviews_and_handoffs(self) -> None:

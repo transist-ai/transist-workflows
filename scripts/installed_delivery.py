@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import select
 import shutil
 import socket
@@ -51,6 +52,10 @@ DIFF_HEADER = "@@ -1 +1 @@"
 # The changes scenario overrides the workflow default. Mixed case and padding
 # exercise scanner normalization; default-marker decoys must not reach the model.
 COMMENT_MARKER = "  review:  "
+FIXTURE_IMAGE = "registry.example.org/fixture/base:1"
+FINGERPRINT_SCRIPT = (
+    ROOT / "examples/cursor_ticket_delivery/modules/scripts/candidate_fingerprint.py"
+)
 # Keep the synthetic located requests until the first request-changes gate has
 # caused the real scanner to publish them for the next implementation iteration.
 INSTRUCTION_SOURCE = (
@@ -107,6 +112,12 @@ def required_scenarios(example: str) -> tuple[str, ...]:
             "legacy",
             "verification-inconclusive",
             "verification-readiness-retry",
+            "verification-retry-after-approval",
+            "verification-check-failure",
+            "verification-check-remediate",
+            "verification-check-timeout",
+            "verification-check-malformed",
+            "verification-check-stale",
         )
         if example == "cursor_ticket_delivery"
         else ()
@@ -131,7 +142,7 @@ def require_recovery_boundaries(example: str, interruptions: list[dict]) -> None
 # Only external executables are fake. They communicate through one loopback peer;
 # production APP handlers, schema checks, parsing and subprocess ownership run.
 PEER = r"""
-import datetime, json, os, subprocess, sys, urllib.request
+import datetime, json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
@@ -169,6 +180,12 @@ if name == "git":
                   "code":completed.returncode}
 elif name in {"docker", "docker-compose"}:
     result = call("readiness")
+elif name == "make":
+    result = call("make")
+elif name == "fixture_verifier.py":
+    result = call("verifier")
+    if result.pop("hang", False):
+        time.sleep(30)
 elif "--help" in args:
     result = {"stdout":"--output-format json\n--stream on\n", "code":0}
 elif "--version" in args:
@@ -345,6 +362,39 @@ class Service(http.server.BaseHTTPRequestHandler):
                     answer = {"code": 1, "stderr": "403 forbidden"}
                 else:
                     answer = {"code": 0}
+            elif self.path == "/make":
+                fixture.setdefault("make", []).append(payload)
+                answer = {"code": 0}
+            elif self.path == "/verifier":
+                fixture.setdefault("verifier", []).append(payload)
+                status = "passed"
+                hang = False
+                if payload["args"] == ["verify"]:
+                    if fixture.get("readiness_phase") == "daemon":
+                        status = "failed"
+                    elif fixture["scenario"] == "verification-check-failure":
+                        status = "not_passed"
+                    elif (
+                        fixture.get("negative_first_verdict")
+                        and len(fixture["verifier"]) == 2
+                    ):
+                        status = "not_passed"
+                    elif fixture["scenario"] == "verification-check-timeout":
+                        hang = True
+                result = {"status": status}
+                if status == "failed":
+                    result["diagnostic"] = (
+                        "fixture_verifier_unavailable: Restore the verifier."
+                    )
+                answer = {
+                    "stdout": (
+                        "not JSON"
+                        if payload["args"] == ["verify"]
+                        and fixture["scenario"] == "verification-check-malformed"
+                        else json.dumps(result)
+                    ),
+                    "hang": hang,
+                }
             elif self.path == "/gh":
                 answer = self.github(payload["args"])
             else:
@@ -511,6 +561,10 @@ class Service(http.server.BaseHTTPRequestHandler):
             ):
                 answer += "x" * 70000
         result = {"answer": answer, "code": 0}
+        if kind == "verify" and fixture["scenario"] == "verification-check-stale":
+            result["write_files"] = {
+                "src/delivery.txt": "candidate changed after checks\n"
+            }
         if kind == "implement" and fixture["scenario"] == "changes" and count == 2:
             require(
                 "src/delivery.txt:1" in prompt and "hash-request" in prompt,
@@ -1528,10 +1582,63 @@ def drive(
             return json.loads(driver.cli("runs", "show", name).stdout)
         if state["status"] == "failed":
             driver.settle()
+            if scenario == "verification-retry-after-approval" and not progress.get(
+                "retried"
+            ):
+                target = Path(server.fixture["target"])
+                require(
+                    "fixture_verifier_unavailable" in json.dumps(driver.states(name))
+                    and _cleanup_not_started(state),
+                    "expected recoverable post-approval readiness failure",
+                )
+                require(
+                    not server.fixture["staged"], "failed verification reached staging"
+                )
+                require(
+                    git(target, "rev-parse", "HEAD").strip()
+                    == git(target, "rev-parse", "refs/heads/release").strip()
+                    and git(target, "branch", "--show-current").strip() == "PROJ-123",
+                    "failed verification reached commit",
+                )
+                decisions = sorted(
+                    path.read_bytes()
+                    for path in (driver.home / "runs" / ("run_" + name)).rglob(
+                        "gates/history/*.json"
+                    )
+                )
+                require(
+                    any(
+                        json.loads(item)["gate_id"] == "implementation-review"
+                        and json.loads(item)["decision"] == "approved"
+                        for item in decisions
+                    ),
+                    "implementation approval missing",
+                )
+                candidate = (target / "src/delivery.txt").read_bytes()
+                require(
+                    candidate.decode() == server.fixture["expected_delivery_source"],
+                    "approved candidate changed",
+                )
+                fingerprint = runpy.run_path(str(FINGERPRINT_SCRIPT))["fingerprint"](
+                    str(target)
+                )
+                server.fixture["retry_proof"] = {
+                    "decisions": [item.decode() for item in decisions],
+                    "candidate": fingerprint,
+                }
+                progress["retried"] = True
+                server.fixture["readiness_phase"] = "ready"
+                driver.cli("runs", "retry", name)
+                continue
             return state
         driver.settle()
         child, request = driver.gate(name)
         gate_id = request["gate_id"]
+        if (
+            scenario == "verification-retry-after-approval"
+            and gate_id == "implementation-review"
+        ):
+            server.fixture["readiness_phase"] = "daemon"
         require(
             request["review_documents"], "delivery gate has no exact document review"
         )
@@ -1680,7 +1787,7 @@ def _run_scenario(
                                 "readiness failure started cleanup or did not fail",
                             )
                             require(
-                                reason in json.dumps(initial),
+                                reason in json.dumps(driver.states(name)),
                                 "wrong readiness diagnostic",
                             )
                             require(
@@ -1693,7 +1800,7 @@ def _run_scenario(
                             require(
                                 not server.fixture["agents"]
                                 and not server.fixture["staged"],
-                                "blocked readiness dispatched implementation or staging",
+                                "blocked readiness dispatched work",
                             )
                             require(
                                 not any(
@@ -1724,14 +1831,14 @@ def _run_scenario(
                                 [
                                     "manifest",
                                     "inspect",
-                                    inputs["verification_base_image"],
+                                    FIXTURE_IMAGE,
                                 ],
                                 ["info"],
                                 ["version"],
                                 [
                                     "manifest",
                                     "inspect",
-                                    inputs["verification_base_image"],
+                                    FIXTURE_IMAGE,
                                 ],
                             ],
                             "retry did not rerun exact readiness probes",
@@ -1903,6 +2010,7 @@ def run(
                 "openspec",
                 "docker",
                 "docker-compose",
+                "make",
             ):
                 path = fake / name
                 path.write_text(
@@ -1938,11 +2046,48 @@ def run(
             flow = copy.deepcopy(original)
             flow["network"] = local_network(server.server_port)
             reference = driver.install_flow(flow, example + "_fixture")
+            managed_references = {}
+            if example == "cursor_ticket_delivery" and any(
+                scenario.startswith("verification-")
+                and scenario != "verification-inconclusive"
+                for scenario in selected
+            ):
+                scripts = driver.source / "modules/scripts"
+                (scripts / "fixture_verifier.py").write_text(
+                    f"BASE={server.base_url!r}\n" + PEER
+                )
+                adapter = scripts / "device_hub_verifier.py"
+                adapter.write_text(
+                    adapter.read_text().replace(
+                        'BASE_IMAGE = ""', f"BASE_IMAGE = {FIXTURE_IMAGE!r}"
+                    )
+                )
+                binding = driver.source / "modules/project_verifier.module.yaml"
+                original_binding = binding.read_text()
+                for kind, asset, timeout in (
+                    ("device", "device_hub_verifier.py", "3700"),
+                    ("portable", "fixture_verifier.py", "3"),
+                ):
+                    binding.write_text(
+                        original_binding.replace(
+                            "scripts/project_verifier.py", f"scripts/{asset}"
+                        ).replace('"3700"', f'"{timeout}"')
+                    )
+                    managed_references[kind] = driver.install_flow(
+                        flow, f"{example}_fixture_{kind}"
+                    )
+                binding.write_text(original_binding)
             receipts = []
             for scenario in selected:
                 target = driver.workspace / scenario
                 workspace(target, example == "cursor_ticket_delivery")
-                server.fixture = fixture_state(example, scenario)
+                delivery_case = (
+                    "validation"
+                    if scenario == "verification-check-remediate"
+                    else scenario
+                )
+                server.fixture = fixture_state(example, delivery_case)
+                server.fixture["negative_first_verdict"] = scenario != delivery_case
                 driver.fixture = server.fixture
                 inputs = {
                     "repo_path": str(target),
@@ -1951,23 +2096,60 @@ def run(
                     "trunk_branch": "main",
                     "pr_base_branch": "release",
                 }
-                if scenario == "verification-readiness-retry":
-                    inputs.update(
-                        verification_profile="docker_make",
-                        verification_base_image="registry.example.org/fixture/base:1",
+                scenario_reference = reference
+                if scenario in {
+                    "verification-readiness-retry",
+                    "verification-retry-after-approval",
+                    "verification-check-failure",
+                    "verification-check-remediate",
+                    "verification-check-timeout",
+                    "verification-check-malformed",
+                    "verification-check-stale",
+                }:
+                    inputs["verification_profile"] = "managed"
+                    scenario_reference = managed_references[
+                        (
+                            "device"
+                            if scenario == "verification-readiness-retry"
+                            else "portable"
+                        )
+                    ]
+                    server.fixture["readiness_phase"] = (
+                        "daemon"
+                        if scenario == "verification-readiness-retry"
+                        else "ready"
                     )
-                    server.fixture["readiness_phase"] = "daemon"
+                    server.fixture["target"] = str(target)
                 if scenario == "changes":
                     inputs["comment_marker"] = COMMENT_MARKER
                 name = example + "_" + scenario
-                state = _run_scenario(driver, reference, name, inputs, scenario, server)
+                state = _run_scenario(
+                    driver, scenario_reference, name, inputs, delivery_case, server
+                )
+                if scenario_reference == reference:
+                    require(
+                        not any(
+                            server.fixture.get(key)
+                            for key in ("verifier", "make", "readiness")
+                        ),
+                        "off dispatched a verifier",
+                    )
                 if server.fixture["recovery"] is not None:
                     require_recovery_boundaries(
                         example, server.fixture["recovery_interruptions"]
                     )
                 expected = (
                     "failed"
-                    if scenario in {"reject", "legacy", "verification-inconclusive"}
+                    if scenario
+                    in {
+                        "reject",
+                        "legacy",
+                        "verification-inconclusive",
+                        "verification-check-failure",
+                        "verification-check-timeout",
+                        "verification-check-malformed",
+                        "verification-check-stale",
+                    }
                     or (
                         scenario == "validation" and example == "hotfix_ticket_delivery"
                     )
@@ -2002,10 +2184,10 @@ def run(
                         == [
                             ["info"],
                             ["version"],
-                            ["manifest", "inspect", inputs["verification_base_image"]],
+                            ["manifest", "inspect", FIXTURE_IMAGE],
                         ]
                         and all(item["cwd"] == str(target) for item in calls),
-                        "pre-commit verification did not repeat readiness in the workspace",
+                        "verification did not repeat readiness in the workspace",
                     )
                     require(
                         server.fixture["agents"].get("implement", 0) == 1
@@ -2055,9 +2237,145 @@ def run(
                         ),
                         "remediation attempt was spent",
                     )
+                if scenario == "verification-retry-after-approval":
+                    proof = server.fixture.get("retry_proof")
+                    require(proof is not None, "post-approval retry was not exercised")
+                    decisions = [
+                        path.read_text()
+                        for path in (driver.home / "runs" / ("run_" + name)).rglob(
+                            "gates/history/*.json"
+                        )
+                    ]
+                    require(
+                        all(decisions.count(item) == 1 for item in proof["decisions"]),
+                        "approved decision was replaced or duplicated",
+                    )
+                    require(
+                        server.fixture["agents"].get("implement") == 1,
+                        "retry repeated implementation",
+                    )
+                    verified = json.loads(
+                        driver.blob(name, driver.head(name, "verified_candidate"))
+                    )
+                    require(
+                        verified["route"] == "passed"
+                        and verified["receipt"]["candidate"] == proof["candidate"],
+                        "retry verified a different candidate",
+                    )
+                    require(
+                        verified["receipt"]["status"] == "passed"
+                        and [item["args"] for item in server.fixture["verifier"]]
+                        == [["readiness"], ["verify"], ["verify"]]
+                        and not server.fixture.get("make")
+                        and not server.fixture.get("readiness")
+                        and not any(
+                            "advance_validation_remediation_attempt" in child["steps"]
+                            for child in driver.states(name)
+                        ),
+                        "commit used incomplete checks",
+                    )
+                if scenario == "verification-check-failure":
+                    receipt = json.loads(
+                        driver.blob(name, driver.head(name, "verification_receipt"))
+                    )
+                    require(
+                        receipt["status"] == "not_passed",
+                        "failed check receipt incorrect",
+                    )
+                    require(
+                        not any(
+                            "advance_validation_remediation_attempt" in child["steps"]
+                            for child in driver.states(name)
+                        ),
+                        "a negative verdict alone dispatched remediation",
+                    )
+                    require(
+                        not server.fixture["staged"]
+                        and git(target, "rev-parse", "HEAD").strip()
+                        == git(target, "rev-parse", "refs/heads/release").strip(),
+                        "failed or skipped checks reached commit",
+                    )
+                    require(
+                        any(
+                            "managed verification did not pass"
+                            in json.dumps(step.get("last_result"))
+                            for child in driver.states(name)
+                            for step in child["steps"].values()
+                            if step["status"] == "failed"
+                        ),
+                        "failed check did not block routing",
+                    )
+                if scenario == "verification-check-remediate":
+                    require(
+                        server.fixture["agents"].get("implement") == 2
+                        and [item["args"] for item in server.fixture["verifier"]]
+                        == [["readiness"], ["verify"], ["verify"]],
+                        "expected one reviewed remediation and recheck",
+                    )
+                if scenario in {
+                    "verification-check-timeout",
+                    "verification-check-malformed",
+                    "verification-check-stale",
+                }:
+                    failures = [
+                        json.dumps(step.get("last_result"))
+                        for child in driver.states(name)
+                        for step in child["steps"].values()
+                        if step["status"] == "failed"
+                    ]
+                    reason = {
+                        "verification-check-timeout": "verifier_timeout",
+                        "verification-check-malformed": "invalid verifier result JSON",
+                        "verification-check-stale": "candidate_changed",
+                    }[scenario]
+                    require(
+                        any(reason in result for result in failures),
+                        "expected verification boundary did not fail",
+                    )
+                    require(
+                        not server.fixture["staged"]
+                        and git(target, "rev-parse", "HEAD").strip()
+                        == git(target, "rev-parse", "refs/heads/release").strip(),
+                        "timeout or stale verification reached commit",
+                    )
+                    require(
+                        not any(
+                            item["path"] == "/git"
+                            and item["body"]["args"][:1] in (["add"], ["commit"])
+                            for item in server.fixture["requests"]
+                        ),
+                        "Git commit action dispatched",
+                    )
+                    calls = [
+                        item["args"] for item in server.fixture.get("verifier", [])
+                    ]
+                    require(
+                        calls == [["readiness"], ["verify"]],
+                        "unexpected verifier calls",
+                    )
+                    if scenario != "verification-check-stale":
+                        require(
+                            not server.fixture["agents"].get("verify"),
+                            "timeout reached OpenSpec",
+                        )
+                    else:
+                        receipt = json.loads(
+                            driver.blob(name, driver.head(name, "verification_receipt"))
+                        )
+                        require(
+                            receipt["status"] == "passed",
+                            "stale case lacks passing receipt",
+                        )
+                        actual = runpy.run_path(str(FINGERPRINT_SCRIPT))["fingerprint"](
+                            str(target)
+                        )
+                        require(
+                            actual != receipt["candidate"],
+                            "candidate did not change after checks",
+                        )
                 require(not server.fixture["errors"], "fake provider assertions failed")
                 header, *records = inspect_documents(
-                    driver, name, scenario, server.fixture
+                    driver, name, delivery_case, server.fixture
                 )
                 require(
                     header["root_run_id"] == name,

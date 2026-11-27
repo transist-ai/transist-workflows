@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import re
+import runpy
+import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -92,12 +94,22 @@ def classify(passed: bool, report: str) -> str:
 def main(args: list[str]) -> int:
     """Read the managed report and emit the route, or an actionable failure."""
     try:
-        if len(args) != 2 or args[0] not in {"passed=true", "passed=false"}:
+        if len(args) != 8 or args[0] not in {"passed=true", "passed=false"}:
             raise ValueError("invalid OpenSpec passed Boolean")
         report = Path(args[1]).read_text(encoding="utf-8")
-        sys.stdout.write(classify(args[0] == "passed=true", report))
+        route = classify(args[0] == "passed=true", report)
+        receipt = json.loads(Path(args[2]).read_text(encoding="utf-8"))
+        managed = runpy.run_path(args[5])
+        fingerprint = managed["fingerprint_function"](args[6])
+        managed["validate_receipt"](
+            receipt, args[3], args[4], fingerprint, route == "passed"
+        )
+        Path(args[7]).write_text(
+            json.dumps({"route": route, "receipt": receipt}, sort_keys=True) + "\n"
+        )
+        sys.stdout.write(route)
         return 0
-    except (ValueError, OSError, UnicodeError) as error:
+    except (ValueError, OSError, UnicodeError, subprocess.SubprocessError) as error:
         print(
             f"Verification cannot be routed: {error}. Inspect the managed validation "
             "report and resolve the finding or prerequisite; retrying this "

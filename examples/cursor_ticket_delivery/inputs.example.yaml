@@ -4,6 +4,8 @@ repo_path: /path/to/example-repository
 jira_ticket_id: PROJ-123
 jira_site_url: https://example.atlassian.net
 trunk_branch: main
+verification_profile: "off"
+verification_base_image: ""
 plan_model: gpt-5.6-sol-high
 implementation_model: gpt-5.6-sol-medium
 review_model: gpt-5.6-sol-medium

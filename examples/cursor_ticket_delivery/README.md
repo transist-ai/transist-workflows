@@ -51,6 +51,17 @@ undo remote effects. Reconcile a retained workspace before another run uses it.
 
 ## Prerequisites, readiness, authority, execution
 
+Managed verification readiness is opt-in: `verification_profile` defaults to
+`off`; set it to `docker_make` and provide `verification_base_image` to probe
+Docker, docker-compose and the image manifest before Jira transition or branch
+creation and again before each pre-commit OpenSpec verification. These probes do
+not run Makefile checks. Fix a reported prerequisite and retry the same root run.
+The deployment must explicitly authorize the exact Docker endpoint, Docker
+configuration and registry access within the existing process sandbox and network
+policy. Docker access can confer broad host authority. If these resources cannot be
+authorized without broadening the existing trust boundary, treat that as a setup
+blocker; do not bypass the sandbox. The fictional example grants none of them.
+
 - Use public Transist `0.1.1` with the typed `run.id` metadata field.
   Workflow/module/plugin releases remain `0.1.0`; format identifiers remain `v1`.
 - Install exact real `cursor.cli`, `git.cli`, `github.cli`, `jira.rest`, `openspec`

@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_verify_candidate
-version: 0.1.0
+version: 0.1.1
 inputs:
   stage_model: {type: string, required: true}
 outputs:
@@ -18,6 +18,11 @@ profiles:
       timeout_ms: "{{inputs.openspec_timeout_ms}}"
       fail_on_mismatch: false
 steps:
+  - id: check_verification_readiness
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/managed_verification.py, --profile, "{{inputs.verification_profile}}", --image, "{{inputs.verification_base_image}}", --workspace, "{{inputs.repo_path}}"]
   - id: validate_changes
     uses: process:openspec/verify
     profile: verify

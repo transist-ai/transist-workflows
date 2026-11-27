@@ -1,6 +1,6 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.2
+version: 0.1.3
 plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
@@ -109,6 +109,8 @@ inputs:
   openspec_reasoning_effort: {type: string, default: xhigh}
   openspec_timeout_ms: {type: number, default: 300000}
   validation_remediation_max_iterations: {type: number, default: 5}
+  verification_profile: {type: string, default: "off"}
+  verification_base_image: {type: string, default: ""}
   attachment_allowed_extensions: {type: array, default: [md, txt, log, json, yaml, yml, csv, pdf]}
   attachment_allowed_mime_prefixes: {type: array, default: ["text/", application/json, application/yaml, application/pdf]}
   attachment_max_bytes: {type: number, default: 10485760}
@@ -123,6 +125,11 @@ steps:
     with:
       command: python3
       args: [source://modules/scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
+  - id: check_verification_readiness
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://modules/scripts/managed_verification.py, --profile, "{{inputs.verification_profile}}", --image, "{{inputs.verification_base_image}}", --workspace, "{{inputs.repo_path}}"]
   - id: fetch_jira_issue
     uses: process:jira.rest/get_issue
     with:

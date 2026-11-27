@@ -106,6 +106,7 @@ def required_scenarios(example: str) -> tuple[str, ...]:
             "resume_review_thread",
             "legacy",
             "verification-inconclusive",
+            "verification-readiness-retry",
         )
         if example == "cursor_ticket_delivery"
         else ()
@@ -166,6 +167,8 @@ if name == "git":
             capture_output=True, text=True)
         result = {"stdout":completed.stdout,"stderr":completed.stderr,
                   "code":completed.returncode}
+elif name in {"docker", "docker-compose"}:
+    result = call("readiness")
 elif "--help" in args:
     result = {"stdout":"--output-format json\n--stream on\n", "code":0}
 elif "--version" in args:
@@ -327,6 +330,21 @@ class Service(http.server.BaseHTTPRequestHandler):
         try:
             if self.path == "/agent":
                 answer = self.agent(payload)
+            elif self.path == "/readiness":
+                fixture.setdefault("readiness", []).append(payload)
+                phase = fixture.get("readiness_phase", "ready")
+                if phase == "daemon" and payload["args"] == ["info"]:
+                    answer = {
+                        "code": 1,
+                        "stderr": "Cannot connect to the Docker daemon",
+                    }
+                elif phase == "registry" and payload["args"][:2] == [
+                    "manifest",
+                    "inspect",
+                ]:
+                    answer = {"code": 1, "stderr": "403 forbidden"}
+                else:
+                    answer = {"code": 0}
             elif self.path == "/gh":
                 answer = self.github(payload["args"])
             else:
@@ -1648,7 +1666,80 @@ def _run_scenario(
         try:
             with driver.peers([server]):
                 if interruptions == 0:
-                    driver.start(reference, name, inputs)
+                    initial = driver.start(reference, name, inputs)
+                    if scenario == "verification-readiness-retry":
+                        target = Path(inputs["repo_path"])
+                        baseline = (target / "src/delivery.txt").read_bytes()
+                        for phase, reason in (
+                            ("registry", "daemon_unreachable"),
+                            ("ready", "registry_denied"),
+                        ):
+                            require(
+                                initial["status"] == "failed"
+                                and _cleanup_not_started(initial),
+                                "readiness failure started cleanup or did not fail",
+                            )
+                            require(
+                                reason in json.dumps(initial),
+                                "wrong readiness diagnostic",
+                            )
+                            require(
+                                git(target, "branch", "--show-current").strip()
+                                == "main"
+                                and (target / "src/delivery.txt").read_bytes()
+                                == baseline,
+                                "blocked probe mutated candidate or branch",
+                            )
+                            require(
+                                not server.fixture["agents"]
+                                and not server.fixture["staged"],
+                                "blocked readiness dispatched implementation or staging",
+                            )
+                            require(
+                                not any(
+                                    item["method"] == "POST"
+                                    and item["path"].endswith("/transitions")
+                                    for item in server.fixture["requests"]
+                                ),
+                                "blocked readiness transitioned Jira",
+                            )
+                            require(
+                                not any(
+                                    "advance_validation_remediation_attempt"
+                                    in child["steps"]
+                                    for child in driver.states(name)
+                                ),
+                                "blocked readiness spent remediation",
+                            )
+                            server.fixture["readiness_phase"] = phase
+                            driver.cli("runs", "retry", name)
+                            initial = driver.wait(name)
+                        calls = server.fixture["readiness"]
+                        require(
+                            [item["args"] for item in calls[:7]]
+                            == [
+                                ["info"],
+                                ["info"],
+                                ["version"],
+                                [
+                                    "manifest",
+                                    "inspect",
+                                    inputs["verification_base_image"],
+                                ],
+                                ["info"],
+                                ["version"],
+                                [
+                                    "manifest",
+                                    "inspect",
+                                    inputs["verification_base_image"],
+                                ],
+                            ],
+                            "retry did not rerun exact readiness probes",
+                        )
+                        require(
+                            all(item["cwd"] == str(target) for item in calls),
+                            "probe ran outside target workspace",
+                        )
                 else:
                     driver.cli("runs", server.fixture["recovery"], name)
                 return drive(driver, name, scenario, server, progress)
@@ -1804,7 +1895,15 @@ def run(
         with service(example) as server:
             fake = driver.root / "bin"
             fake.mkdir()
-            for name in ("git", "gh", "copilot", "cursor-agent", "openspec"):
+            for name in (
+                "git",
+                "gh",
+                "copilot",
+                "cursor-agent",
+                "openspec",
+                "docker",
+                "docker-compose",
+            ):
                 path = fake / name
                 path.write_text(
                     f"#!{fixture_python()}\nBASE={server.base_url!r}\n"
@@ -1852,6 +1951,12 @@ def run(
                     "trunk_branch": "main",
                     "pr_base_branch": "release",
                 }
+                if scenario == "verification-readiness-retry":
+                    inputs.update(
+                        verification_profile="docker_make",
+                        verification_base_image="registry.example.org/fixture/base:1",
+                    )
+                    server.fixture["readiness_phase"] = "daemon"
                 if scenario == "changes":
                     inputs["comment_marker"] = COMMENT_MARKER
                 name = example + "_" + scenario
@@ -1889,6 +1994,26 @@ def run(
                         git(target, "show", "refs/heads/release:src/delivery.txt")
                         == server.fixture["expected_delivery_source"],
                         "simulated merge did not retain the deliverable on the PR base",
+                    )
+                if scenario == "verification-readiness-retry":
+                    calls = server.fixture["readiness"]
+                    require(
+                        [item["args"] for item in calls[7:]]
+                        == [
+                            ["info"],
+                            ["version"],
+                            ["manifest", "inspect", inputs["verification_base_image"]],
+                        ]
+                        and all(item["cwd"] == str(target) for item in calls),
+                        "pre-commit verification did not repeat readiness in the workspace",
+                    )
+                    require(
+                        server.fixture["agents"].get("implement", 0) == 1
+                        and not any(
+                            "advance_validation_remediation_attempt" in child["steps"]
+                            for child in driver.states(name)
+                        ),
+                        "readiness retry repeated implementation or spent remediation",
                     )
                 if scenario == "verification-inconclusive":
                     require(

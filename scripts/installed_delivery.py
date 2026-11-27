@@ -101,7 +101,12 @@ def required_scenarios(example: str) -> tuple[str, ...]:
     """Return the finite mandatory matrix; both lost-reply surfaces are required."""
     common = ("reject", "validation", "success", "changes", "retry", "resume")
     return common + (
-        ("retry_review_thread", "resume_review_thread", "legacy")
+        (
+            "retry_review_thread",
+            "resume_review_thread",
+            "legacy",
+            "verification-inconclusive",
+        )
         if example == "cursor_ticket_delivery"
         else ()
     )
@@ -412,12 +417,33 @@ class Service(http.server.BaseHTTPRequestHandler):
                 }
             )
         elif kind == "verify":
-            passed = not (fixture["scenario"] == "validation" and count in {1, 3})
+            passed = not (
+                (fixture["scenario"] == "validation" and count in {1, 3})
+                or (fixture["scenario"] == "verification-inconclusive" and count == 1)
+            )
+            findings = (
+                []
+                if passed
+                else [
+                    {
+                        "kind": (
+                            "verification_blocker"
+                            if fixture["scenario"] == "verification-inconclusive"
+                            else "implementation"
+                        ),
+                        "location": "src/delivery.txt",
+                        "reason": "Synthetic verification finding",
+                    }
+                ]
+            )
             answer = json.dumps(
                 {
                     "passed": passed,
                     "report_markdown": "## Verdict\n"
-                    + ("PASS" if passed else "FAIL synthetic mismatch"),
+                    + ("PASS" if passed else "FAIL synthetic mismatch")
+                    + "\n<!-- verification-findings:start -->\n"
+                    + json.dumps(findings)
+                    + "\n<!-- verification-findings:end -->\n",
                     "findings": [],
                 }
             )
@@ -1536,7 +1562,13 @@ def drive(
     raise ValueError("delivery fixture exceeded gate/recovery bound")
 
 
-def record_provenance(driver: DeliveryDriver, plugins: Path, workflow: Path) -> None:
+def record_provenance(
+    driver: DeliveryDriver,
+    plugins: Path,
+    workflow: Path,
+    *,
+    require_snapshot: bool = True,
+) -> None:
     """Record the real dirty source tuple and exact binary/selected payload identity."""
     receipt = {
         "sources": {},
@@ -1587,11 +1619,15 @@ def record_provenance(driver: DeliveryDriver, plugins: Path, workflow: Path) -> 
     receipt["explanation_sha256"] = hashlib.sha256(reports[0].encode()).hexdigest()
     receipt["projection_sha256"] = hashlib.sha256(projection.encode()).hexdigest()
     expected = json.loads((workflow.parent / "explanation.snapshot.json").read_text())
-    require(
+    receipt["snapshot_matches"] = (
         expected["definition_sha256"] == receipt["definition_sha256"]
-        and expected["projection_sha256"] == receipt["projection_sha256"],
-        "delivery source differs from generated explanation snapshot",
+        and expected["projection_sha256"] == receipt["projection_sha256"]
     )
+    if require_snapshot:
+        require(
+            receipt["snapshot_matches"],
+            "delivery source differs from generated explanation snapshot",
+        )
     (driver.root / "explanation.json").write_text(reports[0])
     (driver.root / "explanation.txt").write_text(projection)
     (driver.root / "source-provenance.json").write_text(json.dumps(receipt, indent=2))
@@ -1791,7 +1827,9 @@ def run(
             }
             config_path.write_text(yaml.safe_dump(config))
             driver.install_plugins(original_path)
-            record_provenance(driver, plugins, original_path)
+            record_provenance(
+                driver, plugins, original_path, require_snapshot=scenarios is None
+            )
             for directory in ("modules", "prompts", "scripts"):
                 shutil.copytree(
                     original_path.parent / directory,
@@ -1824,7 +1862,7 @@ def run(
                     )
                 expected = (
                     "failed"
-                    if scenario in {"reject", "legacy"}
+                    if scenario in {"reject", "legacy", "verification-inconclusive"}
                     or (
                         scenario == "validation" and example == "hotfix_ticket_delivery"
                     )
@@ -1851,6 +1889,46 @@ def run(
                         git(target, "show", "refs/heads/release:src/delivery.txt")
                         == server.fixture["expected_delivery_source"],
                         "simulated merge did not retain the deliverable on the PR base",
+                    )
+                if scenario == "verification-inconclusive":
+                    require(
+                        all(
+                            step["when"] == ["success"] for step in original["cleanup"]
+                        ),
+                        "Cursor authored failure cleanup",
+                    )
+                    require(
+                        _cleanup_not_started(state),
+                        "failed verification started cleanup",
+                    )
+                    require(
+                        git(target, "branch", "--show-current").strip() == "PROJ-123",
+                        "feature branch was not retained",
+                    )
+                    require(
+                        (target / "src/delivery.txt").read_text()
+                        == server.fixture["expected_delivery_source"],
+                        "candidate bytes changed",
+                    )
+                    require(
+                        server.fixture["agents"].get("implement", 0) == 1,
+                        "remediation was dispatched",
+                    )
+                    require(
+                        not server.fixture["staged"],
+                        "verification failure reached staging",
+                    )
+                    require(
+                        git(target, "rev-parse", "HEAD").strip()
+                        == git(target, "rev-parse", "refs/heads/release").strip(),
+                        "verification failure reached commit",
+                    )
+                    require(
+                        not any(
+                            "advance_validation_remediation_attempt" in child["steps"]
+                            for child in driver.states(name)
+                        ),
+                        "remediation attempt was spent",
                     )
                 require(not server.fixture["errors"], "fake provider assertions failed")
                 header, *records = inspect_documents(
@@ -1915,9 +1993,10 @@ def run(
                 )
                 if scenario == "success":
                     isolation(driver, reference, name, inputs, server, example)
-                    _failure_cleanup_contract(
-                        driver, reference, inputs, server, example, original
-                    )
+                    if example == "hotfix_ticket_delivery":
+                        _failure_cleanup_contract(
+                            driver, reference, inputs, server, example, original
+                        )
     except Exception:
         (driver.root / "failure.txt").write_text(traceback.format_exc())
         if "server" in locals():

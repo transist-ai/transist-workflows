@@ -258,10 +258,15 @@ class ReviewGuardTests(unittest.TestCase):
         )
 
     def test_remediation_model_inherits_root_input(self) -> None:
-        """Root verification models reach the action without forwarding."""
+        """Each caller supplies its original verification model to the shared module."""
         child = document("validation_remediation_iteration")
+        call = next(step for step in child["steps"] if step["id"] == "validate_changes")
         self.assertEqual(
-            child["profiles"]["verify"]["with"]["model"], "{{inputs.openspec_model}}"
+            call["module"]["inputs"]["stage_model"], "{{inputs.openspec_model}}"
+        )
+        self.assertEqual(
+            document("verify_candidate")["steps"][0]["with"]["model"],
+            "{{inputs.stage_model}}",
         )
         self.assertNotIn("inputs", child)
 

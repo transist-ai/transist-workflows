@@ -634,7 +634,8 @@ class InstalledCheckerTests(unittest.TestCase):
             "resume_review_thread": ("resume", "review_thread"),
         }
         cursor = required_scenarios("cursor_ticket_delivery")
-        self.assertEqual(len(cursor), 9)
+        self.assertEqual(len(cursor), 10)
+        self.assertIn("verification-inconclusive", cursor)
         self.assertEqual(len(set(cursor)), len(cursor))
         self.assertLessEqual(set(expected), set(cursor))
         for scenario, (operation, surface) in expected.items():

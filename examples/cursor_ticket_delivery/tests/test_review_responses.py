@@ -326,7 +326,7 @@ class RemediationCapTests(unittest.TestCase):
             step["id"]: step for step in document("validation_remediation")["steps"]
         }
         loop = steps["validation_remediation_loop"]["loop"]
-        key = "steps.run_validation_remediation_iteration.out.passed"
+        key = "steps.run_validation_remediation_iteration.out.route"
         helper = load_helper("validation_attempt")
         for cap in (1, 2, loop["max_iters"]):
             with self.subTest(cap=cap), tempfile.TemporaryDirectory() as directory:
@@ -334,12 +334,12 @@ class RemediationCapTests(unittest.TestCase):
                 state.write_text('{"attempt":0}')
                 for iteration in range(cap):
                     self.assertEqual(helper.advance(state, cap), iteration + 1)
-                    self.assertFalse(evaluate_guard(loop["until"], {key: False}))
+                    self.assertFalse(evaluate_guard(loop["until"], {key: "remediate"}))
                 before = state.read_bytes()
                 with self.assertRaises(ValueError):
                     helper.advance(state, cap)
                 self.assertEqual(state.read_bytes(), before)
-                self.assertTrue(evaluate_guard(loop["until"], {key: True}))
+                self.assertTrue(evaluate_guard(loop["until"], {key: "passed"}))
 
 
 if __name__ == "__main__":

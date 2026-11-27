@@ -1,12 +1,13 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.1
+version: 0.1.2
 plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
   plan_review: {path: modules/plan_review.module.yaml}
   pr_review: {path: modules/pr_review.module.yaml}
   validation_remediation: {path: modules/validation_remediation.module.yaml}
+  verify_candidate: {path: modules/verify_candidate.module.yaml}
 network:
   mode: allowlist
   allow_hosts: [agentn.us.api5.cursor.sh, api.github.com, api.githubcopilot.com, api2.cursor.sh, github.com, example.atlassian.net]
@@ -178,18 +179,11 @@ steps:
       command: python3
       args: [source://modules/scripts/reviewer_context.py, capture, --file, {$document: reviewer_context, access: update}]
   - id: validate_changes
-    uses: process:openspec/verify
-    profile: verify
-    prompt_file: prompts/validate_changes.md
-    with:
-      change_name: "{{inputs.jira_ticket_id}}"
-      model: "{{inputs.validation_model}}"
-      context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: approved_change, access: read}, {$document: approved_notes, access: read}]
-      report_file: {$document: validation_report, access: write}
+    module: {ref: verify_candidate, inputs: {stage_model: "{{inputs.validation_model}}"}}
   - id: maybe_address_validation_report
     control: control.noop
     if:
-      guard: 'steps.validate_changes.out.passed != true'
+      guard: 'steps.validate_changes.out.route == "remediate"'
       then: [{ref: validation_remediation_loop}]
   - id: validation_remediation_loop
     module: {ref: validation_remediation}
@@ -278,10 +272,10 @@ cleanup:
     uses: process:git.cli/sync_branch_from_pr
     with: {output_mode: compact, remote: "{{inputs.git_remote}}", pr_file: {$document: pr, access: read}}
   - id: checkout_trunk_branch
-    when: [success, failed]
+    when: [success]
     uses: process:git.cli/checkout_branch
     with: {output_mode: compact, name: "{{inputs.trunk_branch}}"}
   - id: delete_local_feature_branch
-    when: [success, failed]
+    when: [success]
     uses: process:git.cli/delete_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", force: true, allow_missing: true}

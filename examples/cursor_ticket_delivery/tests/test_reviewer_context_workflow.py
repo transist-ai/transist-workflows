@@ -87,11 +87,7 @@ class ReviewerContextWiringTests(unittest.TestCase):
     ) -> None:
         """All validator stages receive prior decisions, not automatic approval."""
         for module, validator in (
-            ("workflow.yaml", "validate_changes"),
-            (
-                "modules/validation_remediation_iteration.module.yaml",
-                "validate_changes",
-            ),
+            ("modules/verify_candidate.module.yaml", "validate_changes"),
             ("modules/pr_review_cycle.module.yaml", "check_pr_exit_validation"),
         ):
             step = next(

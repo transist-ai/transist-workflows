@@ -31,11 +31,23 @@ and portable text; retained evidence contains both full reports and the projecti
 Expected approved result: reviewed source and `openspec/changes/` deliverables,
 commits on the feature branch, a labeled draft PR, exact per-comment outcomes,
 typed approval/mergeability evidence, validation or explicit overrides, squash
-merge and Jira completion. Rejection stops. Authored root cleanup runs automatically
-on success or failure. PR-based trunk synchronization is success-only, so early
-failure cleanup never reads an unpublished PR document. Both outcomes check out
-trunk and remove the local feature branch. `runs cleanup` recovers unfinished or
-failed cleanup; inspect retained state before cleanup, retry or resume.
+merge and Jira completion. Rejection stops. Root cleanup runs only on success:
+it synchronizes trunk, checks it out and deletes the local feature branch. Failures
+retain the checkout and candidate, including after PR creation.
+
+Pre-commit verification routes only a valid empty findings block with a passing
+verdict to commit. A failed verdict enters remediation only for concrete
+implementation findings; blockers, mixed findings and invalid reports stop with a
+diagnostic. Inspect the managed validation report and fix the prerequisite. Retry
+an eligible failed producer with `transist runs retry <root-run-id> --home <home>`;
+completed approvals and document revisions remain pinned. A classifier retry alone
+reuses the already-published report and does **not** rerun OpenSpec; a malformed or
+inconclusive report requires a fresh run after resolving its cause.
+
+For an abandoned run, inspect its state, branch, worktree and any Jira/PR effects;
+preserve needed work, then clean up local Git state explicitly. `runs cleanup`
+cannot invoke a failure branch that is not authored, and local cleanup does not
+undo remote effects. Reconcile a retained workspace before another run uses it.
 
 ## Prerequisites, readiness, authority, execution
 
@@ -114,8 +126,8 @@ base mismatches and fetch failures stop the workflow. The scanner does not fetch
 unchanged files are not scanned and selected files remain subject to its bounds.
 Existing feature branches are switched to, not reset or rebased. Inspect an
 existing branch's history against the intended PR base before using it; the
-workflow does not verify ancestry or distinguish unrelated commits. Success and
-failure cleanup force-delete the local feature branch, including a reused branch.
+workflow does not verify ancestry or distinguish unrelated commits. Success
+cleanup force-deletes the local feature branch, including a reused branch.
 PR creation uses that same effective base explicitly. Fetch helpers serialize
 against other helper fetches in the shared Git common directory; an abandoned
 process releases its advisory lock automatically.

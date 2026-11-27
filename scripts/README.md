@@ -362,12 +362,17 @@ reply surfaces. Hotfix has no reply publisher. Fixtures publicly cancel the owni
 synthetic run and recover only from the eligible canceled state in a fresh verified
 peer scope. Actual client EOF and exact-source, complete native teardown are
 required. Cursor's remote-marker reconciliation and GET-before-POST assertions
-apply to both reply surfaces. Separate full-graph checks require authored failure cleanup to
-run once and prevent retry/resume from redispatching primary work afterward.
+apply to both reply surfaces. Hotfix's full-graph check requires authored failure
+cleanup to run once and prevent retry/resume afterward. Cursor's inconclusive
+verification scenario checks the authored success-only cleanup and retained branch
+and candidate without remediation or commit.
 The two explanation reports and portable
 projections can be regenerated without execution with
 `scripts/record_delivery_explanations.py` and the same explicit runtime/plugins/base
 arguments; outputs stay in fresh fixture storage for review.
+The internal focused `scenarios=` selector records whether the snapshot matches
+but permits a stale snapshot during staged development. Unfiltered acceptance
+still requires matching snapshots and identical explanation reports.
 
 All example test data is fictional. Private authored-copy tests must be run
 separately and never bind operational inputs or read secrets.

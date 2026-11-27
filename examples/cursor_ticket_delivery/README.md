@@ -73,6 +73,13 @@ Managed commit requires both verifiers to pass for the same candidate. Its
 fingerprint includes tracked and nonignored untracked paths, content, and modes.
 Changes during verification or before commit block delivery.
 
+Each remediation round records its triggering findings, attempt and cap, and the
+baseline candidate and document digests. The next implementation review includes
+a summary of changed paths and documents and the previous check verdict. Checks
+for the revised candidate are pending until approval. Byte-identical submissions
+stop before review (`remediation_no_progress`), even with new revision IDs.
+Unresolved findings at the attempt cap stop delivery (`remediation_exhausted`).
+
 To migrate the draft `docker_make` setup, remove `verification_base_image` from
 run inputs and bind the [Device Hub adapter](modules/scripts/device_hub_verifier.py)
 with a base image configured in the deployment package. It probes Docker,

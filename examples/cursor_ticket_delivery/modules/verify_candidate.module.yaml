@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_verify_candidate
-version: 0.1.2
+version: 0.1.3
 modules:
   project_verifier: {path: project_verifier.module.yaml}
 inputs:

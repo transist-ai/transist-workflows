@@ -61,6 +61,9 @@ class ReviewerContextWiringTests(unittest.TestCase):
                 for arg in indexed[export]["with"]["args"]
                 if isinstance(arg, dict) and arg.get("access") == "read"
             ]
+            if module == "implementation_iteration":
+                # The summary is reviewed for context but not exported downstream.
+                reviewed.remove("remediation_summary")
             self.assertEqual({item["$document"] for item in bindings}, reviewed)
             self.assertTrue(all(item["reviewed_by"] == gate for item in bindings))
 

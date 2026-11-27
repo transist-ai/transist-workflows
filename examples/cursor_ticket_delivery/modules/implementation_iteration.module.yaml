@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_implementation_iteration
-version: 0.1.1
+version: 0.1.2
 modules:
   implementation_scan: {path: implementation_scan.module.yaml}
 inputs:
@@ -39,9 +39,14 @@ steps:
       response_file: {$document: implementation_notes, access: update}
       summary_title_file: {$document: change_summary_title, access: write}
       pr_body_file: {$document: pr_body, access: write}
+  - id: prepare_remediation_summary
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/remediation_progress.py, summary, "{{inputs.repo_path}}", source://scripts/candidate_fingerprint.py, {$document: remediation_baseline, access: read}, {$document: implementation_notes, access: read}, {$document: change_summary_title, access: read}, {$document: pr_body, access: read}, {$document: remediation_summary, access: write}]
   - id: review_implementation
     control: control.gate.manual
-    with: {gate_id: implementation-review, review_documents: [implementation_notes, change_summary_title, pr_body]}
+    with: {gate_id: implementation-review, review_documents: [implementation_notes, change_summary_title, pr_body, remediation_summary]}
   - id: capture_implementation_decision
     uses: process:shell/exec
     gate_decision: {step: review_implementation}

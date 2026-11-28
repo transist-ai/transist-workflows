@@ -75,10 +75,14 @@ No live providers or operational repositories are tested. Ticket delivery commit
 pushes and merges have real effects; test only with disposable repositories and
 service projects under separate execution approval.
 
-Automatic CI invokes only `scripts/check_static.py`: publication/privacy and local
-links, source syntax, exact inventory/versions/references, Black, flake8,
-ShellCheck, actionlint and Gitleaks. It never executes examples, unit/helper tests,
-providers, plugin installation/builds or Transist.
+The fast Ubuntu CI job runs `scripts/check_static.py` on pull requests and pushes
+to `main`. The separate **macOS ARM64 acceptance** PR job runs the Step 5 gate
+against a fresh public export: static checks, all unit suites, source validation
+for all four examples, five Hotfix regressions, export parity, an independent
+redacted Gitleaks scan, and the full installed Cursor suite. It pins the runtime,
+plugin checkout and fixture helper, and keeps command exits and teardown receipts
+for three days. The installed fixtures use synthetic peers and disposable homes.
+The hosted result is pending; the job does not by itself establish acceptance.
 
 ## Complete maintainer gate (installed portions deferred)
 

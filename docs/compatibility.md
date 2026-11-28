@@ -49,8 +49,9 @@ change. Historical five-provider receipts do not validate this revision.
 
 Workflow YAML is authoritative. Source checks install selected contracts in fresh
 disposable homes and may build the Ollama adapter using a real Go toolchain.
-They dispatch no workflow. Automatic CI only runs the separate static checker:
-no builds, installation, unit/helper execution or runtime calls.
+They dispatch no workflow. The fast Ubuntu CI job runs the separate static
+checker. The macOS ARM64 PR acceptance job also runs source and installed
+fixtures; see [validation](validation.md).
 
 Full installed acceptance (deferred for this experimental release) requires
 native macOS ARM64 and Linux ARM64, isolated Python

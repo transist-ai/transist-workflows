@@ -60,3 +60,130 @@ jobs:
         env:
           BLACK_CACHE_DIR: ${{ runner.temp }}/black-cache
         run: python3 -B scripts/check_static.py
+
+  cursor-acceptance:
+    name: macOS ARM64 acceptance
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      # Companion fixture fix: https://github.com/transist-ai/transist-plugins/pull/9
+      PLUGINS_REV: 93c1de7ec5054e0ff16f3ec5876b03ad50a57106
+      PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11.14'
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: '1.22.5'
+          cache: false
+      - name: Prepare verified acceptance dependencies
+        env:
+          ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = 'Darwin arm64'
+          mkdir -p "$ACCEPTANCE_ROOT"/{tools,tmp,evidence}
+          cd "$ACCEPTANCE_ROOT/tools"
+
+          download() {
+            curl --fail --location --silent --show-error --retry 2 --max-time 120 \
+              --output "$2" "$1"
+          }
+          checked_download() {
+            download "$1" "$2"
+            printf '%s  %s\n' "$3" "$2" | shasum -a 256 --check -
+          }
+
+          # minisign only verifies the published bytes; no signing key is needed.
+          if ! command -v minisign >/dev/null; then
+            brew install minisign
+          fi
+          archive=transist-v0.1.1-aarch64-apple-darwin.tar.gz
+          release=https://github.com/transist-ai/transist/releases/download/v0.1.1
+          checked_download "$release/$archive" "$archive" \
+            528426e3d2d549f93931fdfa6fec2b8309d5e39acaf29b7a6dfa4ae7d14d34c3
+          download "$release/$archive.minisig" "$archive.minisig"
+          minisign -Vm "$archive" -P RWRWKx9WrAYrIHlPpT1eTyTodKHmYcLdXqanG4RFeYWFA8cBu39siM9h
+          tar -xzf "$archive"
+          bin="$PWD/${archive%.tar.gz}/bin"
+          printf 'TRANSIST_BIN=%s\nADMIN_BIN=%s\n' "$bin/transist" "$bin/transist-admin" >> "$GITHUB_ENV"
+
+          checked_download \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz \
+            actionlint.tar.gz aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
+          checked_download \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_darwin_arm64.tar.gz \
+            gitleaks.tar.gz b251ab2bcd4cd8ba9e56ff37698c033ebf38582b477d21ebd86586d927cf87e7
+          checked_download \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.darwin.aarch64.tar.gz \
+            shellcheck.tar.gz 339b930feb1ea764467013cc1f72d09cd6b869ebf1013296ba9055ab2ffbd26f
+          tar -xzf actionlint.tar.gz actionlint
+          tar -xzf gitleaks.tar.gz gitleaks
+          tar -xzf shellcheck.tar.gz --strip-components 1 shellcheck-v0.11.0/shellcheck
+          printf '%s\n' "$PWD" >> "$GITHUB_PATH"
+
+          plugins="$ACCEPTANCE_ROOT/plugins"
+          git init -q "$plugins"
+          git -C "$plugins" fetch --no-tags --depth 1 https://github.com/transist-ai/transist-plugins.git "$PLUGINS_REV"
+          git -C "$plugins" checkout --detach FETCH_HEAD
+          test "$(git -C "$plugins" rev-parse HEAD)" = "$PLUGINS_REV"
+          printf '%s  %s\n' "$PEER_HELPER_SHA256" "$plugins/tests/namespace_peers.py" | shasum -a 256 --check -
+          test -z "$(git -C "$plugins" status --porcelain)"
+      - name: Run acceptance from a fresh public export
+        env:
+          ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance
+          BLACK_CACHE_DIR: ${{ runner.temp }}/black-cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(cd "$ACCEPTANCE_ROOT" && pwd -P)
+          evidence="$root/evidence"
+          export TMPDIR="$root/tmp"
+          plugins="$root/plugins"
+          python3 -m pip install -r requirements-dev.txt
+          python3 -B scripts/export_public_snapshot.py --destination "$root/export" --init-git
+          shasum -a 256 "$TRANSIST_BIN" "$ADMIN_BIN" "$root/export.inventory.json" \
+            "$plugins/tests/namespace_peers.py" > "$evidence/identities.txt"
+          git rev-parse HEAD >> "$evidence/identities.txt"
+          git -C "$plugins" rev-parse HEAD >> "$evidence/identities.txt"
+          cd "$root/export"
+          failed=0
+          run_check() {
+            local name=$1 status=0
+            shift
+            "$@" || status=$?
+            printf '%s: exit %s\n' "$name" "$status" | tee -a "$evidence/exits.txt" "$GITHUB_STEP_SUMMARY"
+            if [[ $status != 0 ]]; then failed=1; fi
+          }
+          run_check static python3 -B scripts/check_static.py
+          run_check root-units python3 -B -m unittest discover -s tests
+          run_check cursor-units python3 -B -m unittest discover -s examples/cursor_ticket_delivery/tests
+          run_check hotfix-units python3 -B -m unittest discover -s examples/hotfix_ticket_delivery/tests
+          run_check source python3 -B scripts/check_examples.py --transist "$TRANSIST_BIN" \
+            --plugins-dir "$plugins" --home-base "$TMPDIR"
+          run_check hotfix-runtime python3 -B examples/hotfix_ticket_delivery/tests/run_runtime_regressions.py \
+            --transist "$TRANSIST_BIN" --shell-plugin "$plugins/plugins/shell" --fixture-base "$TMPDIR"
+          run_check inventory python3 -B scripts/check_public_snapshot.py --list
+          run_check gitleaks gitleaks dir --redact --no-banner "$PWD"
+          run_check export-parity git diff --exit-code
+          run_check cursor-installed python3 -B scripts/check_installed_examples.py \
+            --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" --plugins-dir "$plugins" \
+            --fixture-base "$TMPDIR" --example cursor_ticket_delivery
+          exit "$failed"
+      - name: Retain acceptance receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos-arm64-acceptance
+          path: |
+            ${{ runner.temp }}/cursor-acceptance/evidence/*.txt
+            ${{ runner.temp }}/cursor-acceptance/tmp/installed-failure-*.json
+            ${{ runner.temp }}/cursor-acceptance/tmp/cursor_ticket_delivery-*/namespace-peers-*.json
+          retention-days: 3
+          if-no-files-found: ignore

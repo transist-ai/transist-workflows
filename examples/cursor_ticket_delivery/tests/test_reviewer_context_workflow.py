@@ -40,7 +40,7 @@ class ReviewerContextWiringTests(unittest.TestCase):
                 self.assertNotEqual(step["id"], "initialize_reviewer_context")
                 if "module" in step:
                     self.assertLessEqual(
-                        set(step["module"].get("inputs", {})), {"stage_model"}
+                        set(step["module"].get("inputs", {})), {"stage_model", "phase"}
                     )
 
     def test_plan_implementation_exact_local_reviews_and_handoffs(self) -> None:
@@ -87,11 +87,7 @@ class ReviewerContextWiringTests(unittest.TestCase):
     ) -> None:
         """All validator stages receive prior decisions, not automatic approval."""
         for module, validator in (
-            ("workflow.yaml", "validate_changes"),
-            (
-                "modules/validation_remediation_iteration.module.yaml",
-                "validate_changes",
-            ),
+            ("modules/verify_candidate.module.yaml", "validate_changes"),
             ("modules/pr_review_cycle.module.yaml", "check_pr_exit_validation"),
         ):
             step = next(

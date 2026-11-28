@@ -8,7 +8,7 @@ through remediation, retry and PR review before an explicitly governed merge.”
 
 ## Deterministic explanation and expected result
 
-`cursor_ticket_delivery@0.1.1` fetches Jira/attachments, prepares and reviews an
+`cursor_ticket_delivery@0.1.4` fetches Jira/attachments, prepares and reviews an
 OpenSpec plan, implements and reviews changes, verifies alignment, remediates
 failed validation within bounds, and delivers a draft PR. Dedicated Git/GitHub
 actions own staging, commits, push, replies, awareness comments and squash merge.
@@ -31,16 +31,59 @@ and portable text; retained evidence contains both full reports and the projecti
 Expected approved result: reviewed source and `openspec/changes/` deliverables,
 commits on the feature branch, a labeled draft PR, exact per-comment outcomes,
 typed approval/mergeability evidence, validation or explicit overrides, squash
-merge and Jira completion. Rejection stops. Authored root cleanup runs automatically
-on success or failure. PR-based trunk synchronization is success-only, so early
-failure cleanup never reads an unpublished PR document. Both outcomes check out
-trunk and remove the local feature branch. `runs cleanup` recovers unfinished or
-failed cleanup; inspect retained state before cleanup, retry or resume.
+merge and Jira completion. Rejection stops. Root cleanup runs only on success:
+it synchronizes trunk, checks it out and deletes the local feature branch. Failures
+retain the checkout and candidate, including after PR creation.
+
+Pre-commit verification routes only a valid empty findings block with a passing
+verdict to commit. A failed verdict enters remediation only for concrete
+implementation findings; blockers, mixed findings and invalid reports stop with a
+diagnostic. Inspect the managed validation report and fix the prerequisite. Retry
+an eligible failed producer with `transist runs retry <root-run-id> --home <home>`;
+completed approvals and document revisions remain pinned. A classifier retry alone
+reuses the already-published report and does **not** rerun OpenSpec; a malformed or
+inconclusive report requires a fresh run after resolving its cause.
+
+For an abandoned run, inspect its state, branch, worktree and any Jira/PR effects;
+preserve needed work, then clean up local Git state explicitly. `runs cleanup`
+cannot invoke a failure branch that is not authored, and local cleanup does not
+undo remote effects. Reconcile a retained workspace before another run uses it.
 
 ## Prerequisites, readiness, authority, execution
 
+`verification_profile: "off"` (default) skips the project verifier; OpenSpec still
+runs and receives an `unmanaged` receipt. To use `"managed"`, bind a project
+adapter in [the verifier module](modules/project_verifier.module.yaml) before
+packaging. The default adapter reports a setup blocker. The captured Python
+entrypoint can wrap a pinned program or an authorized service; run inputs cannot
+choose commands, executables, or URLs. For a service, authorize the snapshot handoff
+explicitly and verify the exact snapshot, not the last pushed commit.
+
+The adapter runs in the target workspace with `readiness` or `verify` as its
+argument. Return one JSON object (up to 4096 bytes) on stdout, with an optional
+single-line `diagnostic` (up to 512 UTF-8 bytes, no secrets). Return `passed` to
+proceed, `not_passed` for a completed negative check, or `failed` if no reliable
+verdict was possible. Readiness must pass before Jira or branch mutation; an
+adapter without an early probe may return `passed` for readiness. Timeout,
+malformed output, and process failure also block the verifier step. Fix the
+prerequisite and retry the same root run. `not_passed` blocks commit and goes to
+OpenSpec; only concrete OpenSpec findings can start remediation.
+
+Managed commit requires both verifiers to pass for the same candidate. Its
+fingerprint includes tracked and nonignored untracked paths, content, and modes.
+Changes during verification or before commit block delivery.
+
+To migrate the draft `docker_make` setup, remove `verification_base_image` from
+run inputs and bind the [Device Hub adapter](modules/scripts/device_hub_verifier.py)
+with a base image configured in the deployment package. It probes Docker,
+Compose, and registry access, then runs `make format`, `make lint` (including
+Credo in Device Hub), `make test`, and `make dialyzer`. A formatter rewrite
+changes the candidate and blocks commit. The deployment must authorize its exact
+Docker endpoint, configuration, and registry access without bypassing the sandbox.
+The public example grants none of these resources.
+
 - Use public Transist `0.1.1` with the typed `run.id` metadata field.
-  Workflow/module/plugin releases remain `0.1.0`; format identifiers remain `v1`.
+  Workflow and module releases are versioned independently; format identifiers remain `v1`.
 - Install exact real `cursor.cli`, `git.cli`, `github.cli`, `jira.rest`, `openspec`
   and `shell` packages into a fresh home. Gate-aware contracts must accept the
   runtime's reviewed decision shape. The GitHub package needs the Step 10 stable
@@ -114,8 +157,8 @@ base mismatches and fetch failures stop the workflow. The scanner does not fetch
 unchanged files are not scanned and selected files remain subject to its bounds.
 Existing feature branches are switched to, not reset or rebased. Inspect an
 existing branch's history against the intended PR base before using it; the
-workflow does not verify ancestry or distinguish unrelated commits. Success and
-failure cleanup force-delete the local feature branch, including a reused branch.
+workflow does not verify ancestry or distinguish unrelated commits. Success
+cleanup force-deletes the local feature branch, including a reused branch.
 PR creation uses that same effective base explicitly. Fetch helpers serialize
 against other helper fetches in the shared Git common directory; an abandoned
 process releases its advisory lock automatically.

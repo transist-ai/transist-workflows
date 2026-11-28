@@ -1,0 +1,12 @@
+schema: transist.module.v1
+id: cursor_project_verifier
+version: 0.1.0
+inputs:
+  phase: {type: string, required: true}
+steps:
+  - id: run_verifier
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/managed_verification.py, "{{inputs.phase}}", "{{inputs.verification_profile}}", "{{inputs.repo_path}}", source://scripts/candidate_fingerprint.py, --expected, {$document: verification_candidate, access: read}, --receipt, {$document: verification_receipt, access: write}, --contract, source://scripts/verifier_contract.py, --verifier, source://scripts/project_verifier.py, --timeout, "3700"]
+  - {id: finish, control: control.finish}

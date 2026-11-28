@@ -985,7 +985,14 @@ def main(argv: list[str] | None = None) -> int:
         "--example", action="append", choices=sorted(INVENTORY), default=[]
     )
     parser.add_argument("--list", action="store_true")
+    parser.add_argument(
+        "--retry-only",
+        action="store_true",
+        help="Run only the Cursor verification retry PR check",
+    )
     args = parser.parse_args(argv)
+    if args.retry_only and args.example != ["cursor_ticket_delivery"]:
+        parser.error("--retry-only requires --example cursor_ticket_delivery")
     try:
         require(
             not os.environ.get("PYTHONOPTIMIZE") and __debug__,
@@ -1011,7 +1018,16 @@ def main(argv: list[str] | None = None) -> int:
             if name in {"cursor_ticket_delivery", "hotfix_ticket_delivery"}:
                 from installed_delivery import run
 
-                run(binary, args.plugins_dir, base.resolve(), name)
+                if args.retry_only:
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        scenarios=("verification-retry-after-approval",),
+                    )
+                else:
+                    run(binary, args.plugins_dir, base.resolve(), name)
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
                     binary, args.plugins_dir, base.resolve()

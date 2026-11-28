@@ -105,7 +105,7 @@ class PublicExamplesTests(unittest.TestCase):
         self.assertNotIn("max_tokens", step["with"])
 
     def test_validation_remediation_exits_on_pass_or_attempt_cap(self) -> None:
-        """The loop consumes a named Boolean export; staged bookkeeping caps work."""
+        """The loop consumes a named route; staged bookkeeping caps dispatches."""
         module = checker.load_yaml(
             ROOT
             / "examples/cursor_ticket_delivery/modules"
@@ -118,7 +118,7 @@ class PublicExamplesTests(unittest.TestCase):
         )
         self.assertEqual(
             loop["until"],
-            "steps.run_validation_remediation_iteration.out.passed == true",
+            'steps.run_validation_remediation_iteration.out.route == "passed"',
         )
         child = checker.load_yaml(
             ROOT
@@ -126,7 +126,7 @@ class PublicExamplesTests(unittest.TestCase):
             / "validation_remediation_iteration.module.yaml"
         )
         self.assertEqual(
-            child["outputs"]["passed"], "{{steps.validate_changes.out.passed}}"
+            child["outputs"]["route"], "{{steps.validate_changes.out.route}}"
         )
         self.assertIn("validation_attempt.py", str(child["steps"][0]["with"]["args"]))
 
@@ -190,7 +190,8 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            self.assertEqual(root["version"], "0.1.1")
+            expected = "0.1.4" if name == "cursor_ticket_delivery" else "0.1.1"
+            self.assertEqual(root["version"], expected)
             self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
             marker = root["inputs"]["comment_marker"]
             self.assertEqual(marker["type"], "string")
@@ -287,7 +288,17 @@ class PublicExamplesTests(unittest.TestCase):
                                 fetch["with"]["args"],
                             )
                     if step.get("uses") == "process:git.cli/commit_worktree":
-                        guard = doc["steps"][index - 1]
+                        previous = doc["steps"][index - 1]
+                        if (
+                            name == "cursor_ticket_delivery"
+                            and path == owner / "workflow.yaml"
+                        ):
+                            self.assertEqual(
+                                previous["id"], "require_verified_candidate"
+                            )
+                            guard = doc["steps"][index - 2]
+                        else:
+                            guard = previous
                         self.assertEqual(
                             guard["id"], "check_working_files_before_commit"
                         )
@@ -430,12 +441,11 @@ class PublicExamplesTests(unittest.TestCase):
         self.assertEqual(sync["when"], ["success"])
         self.assertEqual(sync["uses"], "process:git.cli/sync_branch_from_pr")
         self.assertEqual(sync["with"]["pr_file"], {"$document": "pr", "access": "read"})
-        self.assertEqual(
-            cleanup["checkout_trunk_branch"]["when"], ["success", "failed"]
+        when = (
+            ["success"] if name == "cursor_ticket_delivery" else ["success", "failed"]
         )
-        self.assertEqual(
-            cleanup["delete_local_feature_branch"]["when"], ["success", "failed"]
-        )
+        self.assertEqual(cleanup["checkout_trunk_branch"]["when"], when)
+        self.assertEqual(cleanup["delete_local_feature_branch"]["when"], when)
         steps = [step["id"] for step in root["steps"]]
         self.assertLess(steps.index("open_pull_request"), steps.index("pr_review_loop"))
         self.assertLess(

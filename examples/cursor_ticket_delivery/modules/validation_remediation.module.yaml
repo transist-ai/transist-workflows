@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_validation_remediation_loop
-version: 0.1.0
+version: 0.1.2
 modules:
   run_validation_remediation_iteration: {path: validation_remediation_iteration.module.yaml}
 steps:
@@ -8,7 +8,7 @@ steps:
     control: control.noop
     loop:
       body: [{ref: run_validation_remediation_iteration}]
-      until: 'steps.run_validation_remediation_iteration.out.passed == true'
+      until: 'steps.run_validation_remediation_iteration.out.route == "passed"'
       max_iters: 5
       max_duration: 168h
   - id: run_validation_remediation_iteration

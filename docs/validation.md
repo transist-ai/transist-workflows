@@ -2,6 +2,17 @@
 
 ## Acceptance status
 
+**Current Cursor PR gate (0.1.4):** run static checks, verification-routing
+units and one installed `verification-retry-after-approval` scenario. It must
+preserve the approved candidate and document revisions, perform one implementation
+review, and spend no remediation attempt before successful verification and commit.
+The larger suite below is a manual release check. Remediation change inventories
+and extra review summaries from the earlier 0.1.5 experiment are deferred.
+
+The historical unfiltered 0.1.5 run did not pass: Darwin teardown could not
+certify process ancestry. The focused 0.1.4 installed retry passed locally with
+confirmed teardown. This is evidence for the retry contract only.
+
 The optional `comment_marker` delivery revisions pin `git.cli@0.2.0`. On macOS
 ARM64, verified runtime 0.1.1 and the updated local plugin checkout passed all
 four unbound and representative-bound source checks. Both delivery explanation
@@ -38,10 +49,12 @@ No live providers or operational repositories are tested. Ticket delivery commit
 pushes and merges have real effects; test only with disposable repositories and
 service projects under separate execution approval.
 
-Automatic CI invokes only `scripts/check_static.py`: publication/privacy and local
-links, source syntax, exact inventory/versions/references, Black, flake8,
-ShellCheck, actionlint and Gitleaks. It never executes examples, unit/helper tests,
-providers, plugin installation/builds or Transist.
+The fast Ubuntu CI job runs `scripts/check_static.py` on pull requests and pushes
+to `main`. On a PR, **Cursor verification retry** checks routing and runs the
+installed checker with `--example cursor_ticket_delivery --retry-only` on ARM64
+macOS. To run the full export gate, manually dispatch **Workflow checks** on the
+release candidate ref. Both modes use pinned dependencies, synthetic peers and
+disposable homes. Teardown receipts are retained for three days.
 
 ## Complete maintainer gate (installed portions deferred)
 

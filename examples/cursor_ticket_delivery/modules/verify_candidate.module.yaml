@@ -1,0 +1,44 @@
+schema: transist.module.v1
+id: cursor_verify_candidate
+version: 0.1.2
+modules:
+  project_verifier: {path: project_verifier.module.yaml}
+inputs:
+  stage_model: {type: string, required: true}
+outputs:
+  route: "{{steps.classify_verification.out.stdout}}"
+profiles:
+  verify:
+    uses: process:openspec/verify
+    with:
+      output_mode: compact
+      max_context_file_bytes: 65536
+      max_prompt_bytes: 98304
+      ignore_paths: "{{inputs.ignore_paths}}"
+      backend: "{{inputs.openspec_backend}}"
+      reasoning_effort: "{{inputs.openspec_reasoning_effort}}"
+      timeout_ms: "{{inputs.openspec_timeout_ms}}"
+      fail_on_mismatch: false
+steps:
+  - id: capture_verification_candidate
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/managed_verification.py, capture, "{{inputs.verification_profile}}", "{{inputs.repo_path}}", source://scripts/candidate_fingerprint.py, --expected, {$document: verification_candidate, access: write}]
+  - id: check_verification_readiness
+    module: {ref: project_verifier, rerun_mode: fresh, inputs: {phase: verify}}
+  - id: validate_changes
+    uses: process:openspec/verify
+    profile: verify
+    prompt_file: prompts/verify_candidate.md
+    with:
+      change_name: "{{inputs.jira_ticket_id}}"
+      model: "{{inputs.stage_model}}"
+      context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: approved_change, access: read}, {$document: approved_notes, access: read}, {$document: verification_receipt, access: read}]
+      report_file: {$document: validation_report, access: write}
+  - id: classify_verification
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/classify_verification.py, "passed={{steps.validate_changes.out.passed}}", {$document: validation_report, access: read}, {$document: verification_receipt, access: read}, "{{inputs.verification_profile}}", "{{inputs.repo_path}}", source://scripts/managed_verification.py, source://scripts/candidate_fingerprint.py, {$document: verified_candidate, access: write}]
+  - {id: finish, control: control.finish}

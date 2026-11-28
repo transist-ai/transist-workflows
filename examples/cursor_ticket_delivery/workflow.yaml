@@ -1,12 +1,14 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.1
+version: 0.1.4
 plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
   plan_review: {path: modules/plan_review.module.yaml}
   pr_review: {path: modules/pr_review.module.yaml}
   validation_remediation: {path: modules/validation_remediation.module.yaml}
+  verify_candidate: {path: modules/verify_candidate.module.yaml}
+  project_verifier: {path: modules/project_verifier.module.yaml}
 network:
   mode: allowlist
   allow_hosts: [agentn.us.api5.cursor.sh, api.github.com, api.githubcopilot.com, api2.cursor.sh, github.com, example.atlassian.net]
@@ -59,6 +61,9 @@ documents:
   approved_summary: {kind: file, max_bytes: 4096}
   approved_pr_body: {kind: file, max_bytes: 65536}
   validation_report: {kind: file, max_bytes: 65536, initial: ""}
+  verification_candidate: {kind: file, max_bytes: 128, initial: ""}
+  verification_receipt: {kind: file, max_bytes: 4096, initial: ""}
+  verified_candidate: {kind: file, max_bytes: 4096}
   validation_attempt: {kind: file, max_bytes: 4096, initial: '{"attempt":0}'}
   pr_body_header: {kind: file, max_bytes: 65536}
   pull_request_template: {kind: file, max_bytes: 65536}
@@ -108,6 +113,7 @@ inputs:
   openspec_reasoning_effort: {type: string, default: xhigh}
   openspec_timeout_ms: {type: number, default: 300000}
   validation_remediation_max_iterations: {type: number, default: 5}
+  verification_profile: {type: string, default: "off"}
   attachment_allowed_extensions: {type: array, default: [md, txt, log, json, yaml, yml, csv, pdf]}
   attachment_allowed_mime_prefixes: {type: array, default: ["text/", application/json, application/yaml, application/pdf]}
   attachment_max_bytes: {type: number, default: 10485760}
@@ -122,6 +128,8 @@ steps:
     with:
       command: python3
       args: [source://modules/scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
+  - id: check_verification_readiness
+    module: {ref: project_verifier, inputs: {phase: readiness}}
   - id: fetch_jira_issue
     uses: process:jira.rest/get_issue
     with:
@@ -178,18 +186,11 @@ steps:
       command: python3
       args: [source://modules/scripts/reviewer_context.py, capture, --file, {$document: reviewer_context, access: update}]
   - id: validate_changes
-    uses: process:openspec/verify
-    profile: verify
-    prompt_file: prompts/validate_changes.md
-    with:
-      change_name: "{{inputs.jira_ticket_id}}"
-      model: "{{inputs.validation_model}}"
-      context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: approved_change, access: read}, {$document: approved_notes, access: read}]
-      report_file: {$document: validation_report, access: write}
+    module: {ref: verify_candidate, inputs: {stage_model: "{{inputs.validation_model}}"}}
   - id: maybe_address_validation_report
     control: control.noop
     if:
-      guard: 'steps.validate_changes.out.passed != true'
+      guard: 'steps.validate_changes.out.route == "remediate"'
       then: [{ref: validation_remediation_loop}]
   - id: validation_remediation_loop
     module: {ref: validation_remediation}
@@ -198,6 +199,11 @@ steps:
     with:
       command: python3
       args: [source://modules/scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
+  - id: require_verified_candidate
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://modules/scripts/managed_verification.py, commit, "{{inputs.verification_profile}}", "{{inputs.repo_path}}", source://modules/scripts/candidate_fingerprint.py, --expected, {$document: verification_candidate, access: read}, --receipt, {$document: verified_candidate, access: read}]
   - id: commit_implementation
     uses: process:git.cli/commit_worktree
     with:
@@ -278,10 +284,10 @@ cleanup:
     uses: process:git.cli/sync_branch_from_pr
     with: {output_mode: compact, remote: "{{inputs.git_remote}}", pr_file: {$document: pr, access: read}}
   - id: checkout_trunk_branch
-    when: [success, failed]
+    when: [success]
     uses: process:git.cli/checkout_branch
     with: {output_mode: compact, name: "{{inputs.trunk_branch}}"}
   - id: delete_local_feature_branch
-    when: [success, failed]
+    when: [success]
     uses: process:git.cli/delete_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", force: true, allow_missing: true}

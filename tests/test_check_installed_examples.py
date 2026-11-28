@@ -157,14 +157,22 @@ class InstalledCheckerTests(unittest.TestCase):
 
     def test_fake_fetch_updates_real_local_tracking_ref(self) -> None:
         """Exercise the actual peer with local Git objects and mocked transport."""
-        source = Path(__file__).resolve().parents[1]
-        head = delivery.git(source, "rev-parse", "HEAD").strip()
-        with tempfile.TemporaryDirectory(dir="/tmp") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
             delivery.git(repo, "init", "-q")
-            (repo / ".git/objects/info/alternates").write_text(
-                str(source / ".git/objects") + "\n"
+            delivery.git(
+                repo,
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.org",
+                "commit",
+                "--allow-empty",
+                "--no-gpg-sign",
+                "-m",
+                "Fixture baseline",
             )
+            head = delivery.git(repo, "rev-parse", "HEAD").strip()
             delivery.git(repo, "update-ref", "refs/heads/release", head)
             args = [
                 "git",
@@ -634,7 +642,14 @@ class InstalledCheckerTests(unittest.TestCase):
             "resume_review_thread": ("resume", "review_thread"),
         }
         cursor = required_scenarios("cursor_ticket_delivery")
-        self.assertEqual(len(cursor), 9)
+        self.assertEqual(len(cursor), 17)
+        self.assertIn("verification-inconclusive", cursor)
+        self.assertIn("verification-retry-after-approval", cursor)
+        self.assertIn("verification-check-failure", cursor)
+        self.assertIn("verification-check-timeout", cursor)
+        self.assertIn("verification-check-malformed", cursor)
+        self.assertIn("verification-check-remediate", cursor)
+        self.assertIn("verification-check-stale", cursor)
         self.assertEqual(len(set(cursor)), len(cursor))
         self.assertLessEqual(set(expected), set(cursor))
         for scenario, (operation, surface) in expected.items():

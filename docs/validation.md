@@ -2,6 +2,43 @@
 
 ## Acceptance status
 
+**Cursor 0.1.5 final gate incomplete (2026-11-27).** The history-free macOS ARM64
+export passed static checks, all unit suites (138 root, 56 Cursor, 14 Hotfix),
+source validation for all four examples, all five Hotfix runtime regressions,
+export verification, and an independent redacted Gitleaks scan. Both unfiltered
+installed Cursor attempts failed to confirm native fixture teardown: the harness
+reported that a supervisor exited before owned cleanup. The repeat passed
+`reject`, `validation`, `success`, and independent/replay isolation before stopping.
+The complete installed Cursor matrix remains required; focused scenario passes do
+not substitute for it.
+
+A diagnostic rerun captured a complete native cleanup report and zero surviving
+owned processes, but the Python supervisor exited with status 120. A native
+regression reproduced that status by leaving buffered output for interpreter
+shutdown after the supervisor closed its stdout descriptor. The fixture helper in
+`transist-plugins` now redirects its own stdout and stderr to the null device
+after reporting the CLI exit. Cleanup proof remains mandatory; the runtime and
+selected plugin payloads are unchanged.
+With that fix, the serial installed rerun also passed `changes`, then exited
+nonzero during `retry` coverage. The supervisor reported status 125 and an
+unresolved Darwin process identity. A later native lookup matched the exact
+generation to an unrelated desktop application's crash reporter. The supervisor
+still lacked proof at teardown. Step 5 remains blocked; rerun on a dedicated
+macOS test host or improve native ancestry evidence without excluding processes
+by name.
+
+A subsequent fresh-export run passed the source gate again. The unfiltered
+Cursor run stopped after independent/replay isolation with the same unresolved
+ancestry condition. An exact native generation lookup again matched the desktop
+crash reporter. The required installed matrix remains incomplete.
+
+The focused peer suite passes all 22 tests on macOS ARM64. Its cleanup regression
+uses a controlled live subprocess and private protocol frames to verify that the
+controller accepts a complete report with no survivors, and rejects a surviving
+owned process, uncertain ownership, or a missing report. The native orphan probe
+also checks that an unobserved descendant prevents cleanup certification. These
+checks do not replace an unfiltered run on a clean macOS ARM64 host.
+
 The optional `comment_marker` delivery revisions pin `git.cli@0.2.0`. On macOS
 ARM64, verified runtime 0.1.1 and the updated local plugin checkout passed all
 four unbound and representative-bound source checks. Both delivery explanation

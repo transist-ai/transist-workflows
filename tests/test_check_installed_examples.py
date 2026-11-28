@@ -157,14 +157,22 @@ class InstalledCheckerTests(unittest.TestCase):
 
     def test_fake_fetch_updates_real_local_tracking_ref(self) -> None:
         """Exercise the actual peer with local Git objects and mocked transport."""
-        source = Path(__file__).resolve().parents[1]
-        head = delivery.git(source, "rev-parse", "HEAD").strip()
-        with tempfile.TemporaryDirectory(dir="/tmp") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
             delivery.git(repo, "init", "-q")
-            (repo / ".git/objects/info/alternates").write_text(
-                str(source / ".git/objects") + "\n"
+            delivery.git(
+                repo,
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.org",
+                "commit",
+                "--allow-empty",
+                "--no-gpg-sign",
+                "-m",
+                "Fixture baseline",
             )
+            head = delivery.git(repo, "rev-parse", "HEAD").strip()
             delivery.git(repo, "update-ref", "refs/heads/release", head)
             args = [
                 "git",

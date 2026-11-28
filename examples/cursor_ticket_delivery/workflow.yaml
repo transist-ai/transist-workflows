@@ -1,6 +1,6 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.5
+version: 0.1.4
 plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
@@ -65,8 +65,6 @@ documents:
   verification_receipt: {kind: file, max_bytes: 4096, initial: ""}
   verified_candidate: {kind: file, max_bytes: 4096}
   validation_attempt: {kind: file, max_bytes: 4096, initial: '{"attempt":0}'}
-  remediation_baseline: {kind: file, max_bytes: 8388608, initial: '{}'}
-  remediation_summary: {kind: file, max_bytes: 131072}
   pr_body_header: {kind: file, max_bytes: 65536}
   pull_request_template: {kind: file, max_bytes: 65536}
   pr_body_prepared: {kind: file, max_bytes: 65536}

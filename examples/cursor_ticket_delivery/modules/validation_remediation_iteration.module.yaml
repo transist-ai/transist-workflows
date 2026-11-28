@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_validation_remediation_iteration
-version: 0.1.3
+version: 0.1.2
 modules:
   address_validation_report: {path: implementation.module.yaml}
   verify_candidate: {path: verify_candidate.module.yaml}
@@ -11,7 +11,7 @@ steps:
     uses: process:shell/exec
     with:
       command: python3
-      args: [source://scripts/remediation_progress.py, start, "{{inputs.repo_path}}", source://scripts/candidate_fingerprint.py, {$document: remediation_baseline, access: write}, {$document: approved_notes, access: read}, {$document: approved_summary, access: read}, {$document: approved_pr_body, access: read}, {$document: validation_attempt, access: update}, "{{inputs.validation_remediation_max_iterations}}", {$document: validation_report, access: read}, {$document: verification_receipt, access: read}]
+      args: [source://scripts/validation_attempt.py, --file, {$document: validation_attempt, access: update}, --max-attempts, "{{inputs.validation_remediation_max_iterations}}"]
   - id: address_validation_report
     module:
       ref: address_validation_report

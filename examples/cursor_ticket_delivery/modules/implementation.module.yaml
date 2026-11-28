@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_implementation_loop
-version: 0.1.1
+version: 0.1.0
 inputs:
   stage_model: {type: string, required: true}
 modules:

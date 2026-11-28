@@ -2,42 +2,16 @@
 
 ## Acceptance status
 
-**Cursor 0.1.5 final gate incomplete (2026-11-27).** The history-free macOS ARM64
-export passed static checks, all unit suites (138 root, 56 Cursor, 14 Hotfix),
-source validation for all four examples, all five Hotfix runtime regressions,
-export verification, and an independent redacted Gitleaks scan. Both unfiltered
-installed Cursor attempts failed to confirm native fixture teardown: the harness
-reported that a supervisor exited before owned cleanup. The repeat passed
-`reject`, `validation`, `success`, and independent/replay isolation before stopping.
-The complete installed Cursor matrix remains required; focused scenario passes do
-not substitute for it.
+**Current Cursor PR gate (0.1.4):** run static checks, verification-routing
+units and one installed `verification-retry-after-approval` scenario. It must
+preserve the approved candidate and document revisions, perform one implementation
+review, and spend no remediation attempt before successful verification and commit.
+The larger suite below is a manual release check. Remediation change inventories
+and extra review summaries from the earlier 0.1.5 experiment are deferred.
 
-A diagnostic rerun captured a complete native cleanup report and zero surviving
-owned processes, but the Python supervisor exited with status 120. A native
-regression reproduced that status by leaving buffered output for interpreter
-shutdown after the supervisor closed its stdout descriptor. The fixture helper in
-`transist-plugins` now redirects its own stdout and stderr to the null device
-after reporting the CLI exit. Cleanup proof remains mandatory; the runtime and
-selected plugin payloads are unchanged.
-With that fix, the serial installed rerun also passed `changes`, then exited
-nonzero during `retry` coverage. The supervisor reported status 125 and an
-unresolved Darwin process identity. A later native lookup matched the exact
-generation to an unrelated desktop application's crash reporter. The supervisor
-still lacked proof at teardown. Step 5 remains blocked; rerun on a dedicated
-macOS test host or improve native ancestry evidence without excluding processes
-by name.
-
-A subsequent fresh-export run passed the source gate again. The unfiltered
-Cursor run stopped after independent/replay isolation with the same unresolved
-ancestry condition. An exact native generation lookup again matched the desktop
-crash reporter. The required installed matrix remains incomplete.
-
-The focused peer suite passes all 22 tests on macOS ARM64. Its cleanup regression
-uses a controlled live subprocess and private protocol frames to verify that the
-controller accepts a complete report with no survivors, and rejects a surviving
-owned process, uncertain ownership, or a missing report. The native orphan probe
-also checks that an unobserved descendant prevents cleanup certification. These
-checks do not replace an unfiltered run on a clean macOS ARM64 host.
+The historical unfiltered 0.1.5 run did not pass: Darwin teardown could not
+certify process ancestry. The focused 0.1.4 installed retry passed locally with
+confirmed teardown. This is evidence for the retry contract only.
 
 The optional `comment_marker` delivery revisions pin `git.cli@0.2.0`. On macOS
 ARM64, verified runtime 0.1.1 and the updated local plugin checkout passed all
@@ -76,13 +50,11 @@ pushes and merges have real effects; test only with disposable repositories and
 service projects under separate execution approval.
 
 The fast Ubuntu CI job runs `scripts/check_static.py` on pull requests and pushes
-to `main`. The separate **macOS ARM64 acceptance** PR job runs the Step 5 gate
-against a fresh public export: static checks, all unit suites, source validation
-for all four examples, five Hotfix regressions, export parity, an independent
-redacted Gitleaks scan, and the full installed Cursor suite. It pins the runtime,
-plugin checkout and fixture helper, and keeps command exits and teardown receipts
-for three days. The installed fixtures use synthetic peers and disposable homes.
-The hosted result is pending; the job does not by itself establish acceptance.
+to `main`. On a PR, **Cursor verification retry** checks routing and runs the
+installed checker with `--example cursor_ticket_delivery --retry-only` on ARM64
+macOS. To run the full export gate, manually dispatch **Workflow checks** on the
+release candidate ref. Both modes use pinned dependencies, synthetic peers and
+disposable homes. Teardown receipts are retained for three days.
 
 ## Complete maintainer gate (installed portions deferred)
 

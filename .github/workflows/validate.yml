@@ -1,6 +1,7 @@
 name: Workflow checks
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -62,10 +63,10 @@ jobs:
         run: python3 -B scripts/check_static.py
 
   cursor-acceptance:
-    name: macOS ARM64 acceptance
-    if: github.event_name == 'pull_request'
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Release acceptance' || 'Cursor verification retry' }}
+    if: github.event_name != 'push'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
       # Companion fixture fix: https://github.com/transist-ai/transist-plugins/pull/9
       PLUGINS_REV: 93c1de7ec5054e0ff16f3ec5876b03ad50a57106
@@ -79,6 +80,7 @@ jobs:
           # Latest Python 3.11 patch in the setup-python Darwin ARM64 manifest.
           python-version: '3.11.9'
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        if: github.event_name == 'workflow_dispatch'
         with:
           go-version: '1.22.5'
           cache: false
@@ -115,6 +117,7 @@ jobs:
           bin="$PWD/${archive%.tar.gz}/bin"
           printf 'TRANSIST_BIN=%s\nADMIN_BIN=%s\n' "$bin/transist" "$bin/transist-admin" >> "$GITHUB_ENV"
 
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
           checked_download \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz \
             actionlint.tar.gz aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
@@ -128,6 +131,7 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
           tar -xzf shellcheck.tar.gz --strip-components 1 shellcheck-v0.11.0/shellcheck
           printf '%s\n' "$PWD" >> "$GITHUB_PATH"
+          fi
 
           plugins="$ACCEPTANCE_ROOT/plugins"
           git init -q "$plugins"
@@ -136,7 +140,20 @@ jobs:
           test "$(git -C "$plugins" rev-parse HEAD)" = "$PLUGINS_REV"
           printf '%s  %s\n' "$PEER_HELPER_SHA256" "$plugins/tests/namespace_peers.py" | shasum -a 256 --check -
           test -z "$(git -C "$plugins" status --porcelain)"
-      - name: Run acceptance from a fresh public export
+      - name: Routing and installed retry
+        if: github.event_name == 'pull_request'
+        env:
+          ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance
+        run: |
+          set -euo pipefail
+          python3 -m pip install -r requirements-dev.txt
+          python3 -B -m unittest discover -s examples/cursor_ticket_delivery/tests -p 'test_verification_routing.py'
+          mkdir -p "$GITHUB_WORKSPACE/tmp"
+          python3 -B scripts/check_installed_examples.py --example cursor_ticket_delivery --retry-only \
+            --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" --plugins-dir "$ACCEPTANCE_ROOT/plugins" \
+            --fixture-base "$GITHUB_WORKSPACE/tmp"
+      - name: Run release acceptance from a fresh public export
+        if: github.event_name == 'workflow_dispatch'
         env:
           ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance
           BLACK_CACHE_DIR: ${{ runner.temp }}/black-cache
@@ -186,5 +203,7 @@ jobs:
             ${{ runner.temp }}/cursor-acceptance/evidence/*.txt
             ${{ runner.temp }}/cursor-acceptance/tmp/installed-failure-*.json
             ${{ runner.temp }}/cursor-acceptance/tmp/cursor_ticket_delivery-*/namespace-peers-*.json
+            tmp/installed-failure-*.json
+            tmp/cursor_ticket_delivery-*/namespace-peers-*.json
           retention-days: 3
           if-no-files-found: ignore

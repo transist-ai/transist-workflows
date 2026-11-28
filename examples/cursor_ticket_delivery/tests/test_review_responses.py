@@ -328,8 +328,7 @@ class RemediationCapTests(unittest.TestCase):
         loop = steps["validation_remediation_loop"]["loop"]
         key = "steps.run_validation_remediation_iteration.out.route"
         helper = load_helper("validation_attempt")
-        self.assertEqual(loop["max_iters"], 6)
-        for cap in (1, 2, 5):
+        for cap in (1, 2, loop["max_iters"]):
             with self.subTest(cap=cap), tempfile.TemporaryDirectory() as directory:
                 state = Path(directory) / "attempt.json"
                 state.write_text('{"attempt":0}')

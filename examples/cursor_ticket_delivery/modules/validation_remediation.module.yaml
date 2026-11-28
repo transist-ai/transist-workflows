@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_validation_remediation_loop
-version: 0.1.3
+version: 0.1.2
 modules:
   run_validation_remediation_iteration: {path: validation_remediation_iteration.module.yaml}
 steps:
@@ -9,15 +9,8 @@ steps:
     loop:
       body: [{ref: run_validation_remediation_iteration}]
       until: 'steps.run_validation_remediation_iteration.out.route == "passed"'
-      # Reserve the final loop activation for the exhaustion check; the dispatch
-      # counter in the iteration enforces the actual five-attempt ceiling.
-      max_iters: 6
+      max_iters: 5
       max_duration: 168h
   - id: run_validation_remediation_iteration
     module: {ref: run_validation_remediation_iteration, rerun_mode: fresh}
-  - id: require_resolved_findings
-    uses: process:shell/exec
-    with:
-      command: python3
-      args: [source://scripts/remediation_progress.py, exhaustion, "{{steps.run_validation_remediation_iteration.out.route}}", {$document: validation_report, access: read}]
   - {id: finish, control: control.finish}

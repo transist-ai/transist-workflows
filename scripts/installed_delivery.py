@@ -118,8 +118,6 @@ def required_scenarios(example: str) -> tuple[str, ...]:
             "verification-check-timeout",
             "verification-check-malformed",
             "verification-check-stale",
-            "remediation-no-progress",
-            "remediation-exhausted",
         )
         if example == "cursor_ticket_delivery"
         else ()
@@ -490,8 +488,6 @@ class Service(http.server.BaseHTTPRequestHandler):
             passed = not (
                 (fixture["scenario"] == "validation" and count in {1, 3})
                 or (fixture["scenario"] == "verification-inconclusive" and count == 1)
-                or fixture["scenario"]
-                in {"remediation-no-progress", "remediation-exhausted"}
             )
             findings = (
                 []
@@ -600,9 +596,8 @@ class Service(http.server.BaseHTTPRequestHandler):
                 "actual root reviewer ledger missing from agent context",
             )
             variant = hashlib.sha256(root_id[1].encode()).hexdigest()[:8]
-            revision = 1 if fixture["scenario"] == "remediation-no-progress" else count
             result["write_files"] = {
-                "src/delivery.txt": f"{kind} fixture {variant} revision {revision}\n"
+                "src/delivery.txt": f"{kind} fixture {variant} revision {count}\n"
             }
             if kind == "implement" and fixture["scenario"] == "changes" and count == 1:
                 result["write_files"]["src/delivery.txt"] = (
@@ -1393,21 +1388,6 @@ def inspect_documents(
             "invalid model output reached review or Git staging",
         )
     if scenario == "validation" and fixture["workflow"] == "cursor_ticket_delivery":
-        summary_revision = driver.head(name, "remediation_summary")
-        summary = json.loads(driver.blob(name, summary_revision))
-        require(
-            summary["attempt"] == 1
-            and summary["changed_paths"] == ["src/delivery.txt"]
-            and summary["triggering_findings"][0]["location"] == "src/delivery.txt"
-            and summary["current_check_status"] == "pending_after_approval"
-            and any(
-                decision["gate_id"] == "implementation-review"
-                and decision["decision"] == "approved"
-                and summary_revision["revision_id"] in json.dumps(decision)
-                for decision in decisions
-            ),
-            "review did not approve the exact remediation summary",
-        )
         require(
             fixture["agents"].get("verify", 0) >= 4,
             "validation/remediation/PR revalidation stages missing",
@@ -2088,6 +2068,11 @@ def run(
                     ("device", "device_hub_verifier.py", "3700"),
                     ("portable", "fixture_verifier.py", "3"),
                 ):
+                    if (
+                        kind == "device"
+                        and "verification-readiness-retry" not in selected
+                    ):
+                        continue
                     binding.write_text(
                         original_binding.replace(
                             "scripts/project_verifier.py", f"scripts/{asset}"
@@ -2164,8 +2149,6 @@ def run(
                     in {
                         "reject",
                         "legacy",
-                        "remediation-no-progress",
-                        "remediation-exhausted",
                         "verification-inconclusive",
                         "verification-check-failure",
                         "verification-check-timeout",
@@ -2272,6 +2255,12 @@ def run(
                         all(decisions.count(item) == 1 for item in proof["decisions"]),
                         "approved decision was replaced or duplicated",
                     )
+                    implementation_reviews = [
+                        json.loads(item)
+                        for item in decisions
+                        if json.loads(item)["gate_id"] == "implementation-review"
+                    ]
+                    require(len(implementation_reviews) == 1, "retry repeated review")
                     require(
                         server.fixture["agents"].get("implement") == 1,
                         "retry repeated implementation",
@@ -2333,27 +2322,6 @@ def run(
                         and [item["args"] for item in server.fixture["verifier"]]
                         == [["readiness"], ["verify"], ["verify"]],
                         "expected one reviewed remediation and recheck",
-                    )
-                if scenario in {"remediation-no-progress", "remediation-exhausted"}:
-                    attempts = 1 if scenario == "remediation-no-progress" else 5
-                    children = driver.states(name)
-                    run_root = driver.home / "runs" / ("run_" + name)
-                    reviews = sum(
-                        json.loads(path.read_text())["gate_id"]
-                        == "implementation-review"
-                        for path in run_root.rglob("gates/history/*.json")
-                    )
-                    require(
-                        scenario.replace("-", "_") in json.dumps(children)
-                        and server.fixture["agents"].get("implement") == 1 + attempts
-                        and reviews == (1 if attempts == 1 else 6)
-                        and not server.fixture["staged"]
-                        and not any(
-                            request["path"] == "/gh"
-                            and request["body"]["args"][:2] == ["pr", "create"]
-                            for request in server.fixture["requests"]
-                        ),
-                        "remediation crossed the review or publication boundary",
                     )
                 if scenario in {
                     "verification-check-timeout",

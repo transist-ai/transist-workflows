@@ -53,7 +53,9 @@ The fast Ubuntu CI job runs `scripts/check_static.py` on pull requests and pushe
 to `main`. On a PR, **Cursor verification retry** checks routing and runs the
 installed checker with `--example cursor_ticket_delivery --retry-only` on ARM64
 macOS. To run the full export gate, manually dispatch **Workflow checks** on the
-release candidate ref. Both modes use pinned dependencies, synthetic peers and
+release candidate ref. The release job makes Ollama available on `PATH` for
+the canary's plugin installation check; it does not start Ollama or pull a model.
+Both modes use pinned Transist and plugin revisions, synthetic peers and
 disposable homes. Teardown receipts are retained for three days.
 
 ## Complete maintainer gate (installed portions deferred)

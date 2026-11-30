@@ -18,7 +18,7 @@ peer helper has known Linux and macOS failures. See [validation limits](docs/val
 | [Cursor ticket delivery](examples/cursor_ticket_delivery/README.md) | Planning, review gates, implementation, validation and PR delivery | Jira, Cursor, OpenSpec, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 | [Hotfix ticket delivery](examples/hotfix_ticket_delivery/README.md) | Direct implementation and PR remediation without plan generation | Jira, Copilot, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 
-Start with the runtime's [offline quickstart](https://github.com/transist-ai/transist/blob/v0.1.1/docs/public/guides/getting-started/quickstart.md).
+Start with the runtime's [offline quickstart](https://github.com/transist-ai/transist/blob/main/docs/public/guides/getting-started/quickstart.md).
 Then read an example's prerequisites and effects before installing it. Ticket
 delivery examples are advanced integrations, not safe defaults for an arbitrary
 repository. Use a disposable test repository and service project first.
@@ -29,7 +29,7 @@ Load the runtime's checked-out `transist-workflow-authoring` skill and reference
 Capture intent → clarify missing decisions/bindings → inspect real action
 contracts → generate → validate source → explain/compare → present prerequisites
 and request execution approval separately. See the
-[public authoring guide](https://github.com/transist-ai/transist/blob/v0.1.0/docs/public/guides/authoring/ai-assisted-authoring-with-repo-skills.md).
+[public authoring guide](https://github.com/transist-ai/transist/blob/main/docs/public/guides/authoring/ai-assisted-authoring-with-repo-skills.md).
 Missing integrations must be reported, not invented or hidden in unrestricted shell.
 
 [Conversational authoring fixtures](tests/fixtures/conversational_authoring/README.md)
@@ -79,8 +79,10 @@ Use fresh disposable homes; historical signed packages do not validate these byt
 
 ## Setup and compatibility
 
-The recorded compatibility baseline is the published **Transist 0.1.1** release
-and public plugins `v0.1.0`; later independent releases require their own validation.
+See the [latest published Transist runtime](https://github.com/transist-ai/transist/releases/latest).
+The recorded validation baseline is **Transist 0.1.1**; later runtime releases
+require their own compatibility validation. Plugin releases and pins are
+independent; use the exact versions declared by each workflow.
 Select the executable explicitly; do not assume the version on `PATH` matches.
 See [compatibility](docs/compatibility.md) for source revisions, exact plugin
 pins, build prerequisites, and the distinction between static and live checks.
@@ -117,8 +119,8 @@ and execution are separate operations.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tests, safety and DCO sign-off.
 [Validation tooling](scripts/README.md) documents offline checks and the
-current-content publication gate. PR CI is **static-only**: it does not run
-tests, build adapters, install plugins or invoke Transist. A separate `main-dco`
-check verifies new commits after pushes to `main`. Full native validation
-is a separate maintainer gate. Follow [publication](docs/publication.md) to export
+current-content publication gate. PR CI runs static checks and a focused macOS
+installed Cursor retry test. A separate `main-dco` check verifies new commits
+after pushes to `main`. Full native validation is a separate maintainer gate.
+Follow [publication](docs/publication.md) to export
 only approved source; never copy development history or local state.

@@ -34,7 +34,7 @@ The following pins describe the current checked-in examples, not future releases
 | Example | Exact plugin pins |
 | --- | --- |
 | `edge_fault_advisory` | `shell`, `openai.compatible` at `0.1.0` |
-| `ai_agent_plugins_canary` | `anthropic`, `codex.cli`, `cursor.cli`, `github.copilot.cli`, `ollama.cli`, `openai.compatible`, `opencode.cli` at `0.1.0` |
+| `ai_agent_plugins_canary` | `anthropic`, `openai.compatible` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `github.copilot.cli`, `opencode.cli` at `0.1.0` |
 | `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli`, `github.cli`, `jira.rest`, `openspec`, `shell` at `0.1.0` |
 | `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
 

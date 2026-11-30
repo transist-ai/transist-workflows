@@ -68,8 +68,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
-      # Companion fixture fix: https://github.com/transist-ai/transist-plugins/pull/9
-      PLUGINS_REV: 77cd53b26fe406f3c4047870b86bb49d2c9df780
+      # Catalog candidate including anthropic@0.1.1.
+      PLUGINS_REV: db256ad83c5823b835c7e1859284538ce4cf727b
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -152,7 +152,7 @@ jobs:
           python3 -B scripts/check_installed_examples.py --example cursor_ticket_delivery --retry-only \
             --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" --plugins-dir "$ACCEPTANCE_ROOT/plugins" \
             --fixture-base "$GITHUB_WORKSPACE/tmp"
-      - name: Provide the Ollama install-time prerequisite
+      - name: Provide canary CLI prerequisites
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
@@ -160,8 +160,12 @@ jobs:
           if ! command -v ollama >/dev/null; then
             HOMEBREW_NO_AUTO_UPDATE=1 brew install ollama
           fi
-          # Source validation only needs the executable on PATH.
+          if ! command -v opencode >/dev/null; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install anomalyco/tap/opencode
+          fi
+          # Source validation only needs the executables on PATH.
           command -v ollama
+          command -v opencode
       - name: Run release acceptance from a fresh public export
         if: github.event_name == 'workflow_dispatch'
         env:

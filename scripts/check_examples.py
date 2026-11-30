@@ -659,6 +659,11 @@ def runtime_command(
     try:
         report = json.loads(result.stdout)
     except (ValueError, UnicodeError):
+        if result.returncode:
+            raise CheckError(
+                f"{phase}: runtime command failed without a JSON report; "
+                f"incomplete (exit {result.returncode})"
+            ) from None
         raise CheckError(
             f"{phase}: runtime returned invalid JSON; incomplete"
         ) from None
@@ -804,7 +809,7 @@ def validate_example(
                 ["plugins", "install", "--path", str(staged), "--home", str(home)],
                 scratch,
                 env,
-                "plugin install",
+                f"plugin install ({staged.parent.name})",
             )
         runtime_command(
             binary,

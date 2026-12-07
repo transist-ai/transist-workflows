@@ -40,13 +40,14 @@ class PublicExamplesTests(unittest.TestCase):
                 self.assertTrue(required.issubset(sample))
 
     def test_canary_prompt_and_participants(self) -> None:
-        """All six canary participants request the same fixed text explicitly."""
+        """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.1.6")
+        self.assertEqual(document["version"], "0.2.0")
         self.assertEqual(document["plugins"]["anthropic"], "0.1.1")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["cursor.cli"], "0.1.0")
+        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.0")
         self.assertEqual(document["network"]["mode"], "none")
         self.assertEqual(document["workspace"]["access"], "read_only")
         prompt = (example / "prompt.md").read_text().strip()
@@ -60,6 +61,7 @@ class PublicExamplesTests(unittest.TestCase):
                 "cursor_canary",
                 "anthropic_canary",
                 "openai_compatible_canary",
+                "freehand_canary",
             ],
         )
         for step in steps:
@@ -82,7 +84,7 @@ class PublicExamplesTests(unittest.TestCase):
 
         self.assertNotIn("codex.cli", document["plugins"])
         self.assertNotIn("codex_model", document["inputs"])
-        compatible = steps[-1]
+        compatible = steps[-2]
         self.assertEqual(compatible["with"]["max_completion_tokens"], 64)
         self.assertNotIn("max_tokens", compatible["with"])
         self.assertEqual(
@@ -96,6 +98,13 @@ class PublicExamplesTests(unittest.TestCase):
         self.assertEqual(
             compatible["with"]["base_url"], "{{inputs.openai_compatible_base_url}}"
         )
+        freehand = steps[-1]
+        self.assertEqual(freehand["uses"], "process:freehand.cli/exec_task")
+        self.assertEqual(freehand["with"]["secret_refs"], ["FREEHAND_API_KEY"])
+        self.assertEqual(freehand["network"]["allow_hosts"], ["api.openai.com"])
+        self.assertEqual(freehand["network"]["allow_ports"], [443])
+        self.assertTrue(freehand["network"]["tls_required"])
+        self.assertNotIn("filesystem_policy", freehand)
 
     def test_edge_completion_token_budget(self) -> None:
         """The advisory forwards its explicit completion-token budget unchanged."""

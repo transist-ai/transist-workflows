@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_implementation_iteration
-version: 0.1.1
+version: 0.1.2
 modules:
   implementation_scan: {path: implementation_scan.module.yaml}
 outputs:
@@ -18,8 +18,8 @@ profiles:
       allowed_tools: "{{inputs.copilot_allowed_tools}}"
       denied_tools: "{{inputs.copilot_denied_tools}}"
       extra_args: "{{inputs.copilot_extra_args}}"
-      model: "{{inputs.copilot_model}}"
-      reasoning_effort: "{{inputs.copilot_reasoning_effort}}"
+      model: "{{inputs.implementation_model}}"
+      reasoning_effort: "{{inputs.implementation_reasoning_effort}}"
 steps:
   - id: check_working_files
     uses: process:shell/exec
@@ -33,7 +33,7 @@ steps:
     skills: [skills/code-changes/SKILL.md]
     with:
       feedback_context_mode: focused
-      context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: tst_comments, access: read}]
+      context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: tst_comments, access: read}, {$document: hotfix_plan, access: read}]
       response_file: {$document: implementation_notes, access: update}
       summary_title_file: {$document: change_summary_title, access: write}
       pr_body_file: {$document: pr_body, access: write}

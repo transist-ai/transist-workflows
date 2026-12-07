@@ -1,7 +1,7 @@
 schema: transist.flow.v1
 id: hotfix_ticket_delivery
-version: 0.1.1
-plugins: {git.cli: 0.2.0, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.1.0, shell: 0.1.0}
+version: 0.2.0
+plugins: {freehand.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.1.0, shell: 0.1.0}
 modules:
   implementation: {path: modules/implementation.module.yaml}
   pr_review: {path: modules/pr_review.module.yaml}
@@ -26,13 +26,14 @@ profiles:
       allowed_tools: "{{inputs.copilot_allowed_tools}}"
       denied_tools: "{{inputs.copilot_denied_tools}}"
       extra_args: "{{inputs.copilot_extra_args}}"
-      model: "{{inputs.copilot_model}}"
-      reasoning_effort: "{{inputs.copilot_reasoning_effort}}"
+      model: "{{inputs.pr_draft_model}}"
+      reasoning_effort: "{{inputs.pr_draft_reasoning_effort}}"
 documents:
   reviewer_context: {kind: file, max_bytes: 65536}
   jira_issue: {kind: file, max_bytes: 1048576}
   attachments: {kind: tree, max_bytes: 10485760, max_files: 100}
   attachment_context: {kind: file, max_bytes: 65536}
+  hotfix_plan: {kind: file, max_bytes: 16384, initial: ""}
   tst_comments: {kind: file, max_bytes: 32768, initial: ""}
   implementation_notes: {kind: file, max_bytes: 65536, initial: ""}
   change_summary_title: {kind: file, max_bytes: 4096}
@@ -69,8 +70,16 @@ inputs:
   copilot_denied_tools: {type: array, default: ["shell(git commit:*)", "shell(git push:*)", "shell(gh pr:*)"]}
   copilot_extra_args: {type: array, default: []}
   copilot_timeout_ms: {type: number, default: 300000}
-  copilot_model: {type: string, default: ""}
-  copilot_reasoning_effort: {type: string, default: medium}
+  pr_draft_model: {type: string, default: ""}
+  pr_draft_reasoning_effort: {type: string, default: medium}
+  review_remediation_model: {type: string, default: ""}
+  review_remediation_reasoning_effort: {type: string, default: medium}
+  enable_planning: {type: boolean, default: false}
+  planning_model: {type: string, default: gpt-6.2-sol}
+  planning_reasoning_effort: {type: string, default: high}
+  planning_timeout_ms: {type: number, default: 180000}
+  implementation_model: {type: string, default: gpt-6.1-terra}
+  implementation_reasoning_effort: {type: string, default: medium}
   attachment_allowed_extensions: {type: array, default: [md, txt, log, json, yaml, yml, csv, pdf]}
   attachment_allowed_mime_prefixes: {type: array, default: ["text/", application/json, application/yaml, application/pdf]}
   attachment_max_bytes: {type: number, default: 10485760}
@@ -129,6 +138,30 @@ steps:
   - id: create_branch_from_pr_base
     uses: process:git.cli/ensure_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", start_point: "refs/remotes/{{inputs.git_remote}}/{{inputs.pr_base_branch}}"}
+  - id: maybe_draft_hotfix_plan
+    control: control.noop
+    if:
+      guard: 'inputs.enable_planning == true'
+      then: [{ref: draft_hotfix_plan}]
+  - id: draft_hotfix_plan
+    uses: process:freehand.cli/exec_task
+    prompt_file: prompts/draft_hotfix_plan.md
+    filesystem_policy:
+      workspace_access: {mode: read_only}
+    network:
+      mode: allowlist
+      allow_hosts: [api.openai.com]
+      allow_ports: [443]
+      tls_required: true
+      max_redirects: 0
+    with:
+      provider: openai-responses
+      model: "{{inputs.planning_model}}"
+      reasoning_effort: "{{inputs.planning_reasoning_effort}}"
+      timeout_ms: "{{inputs.planning_timeout_ms}}"
+      secret_refs: [FREEHAND_API_KEY]
+      context_files: [{$document: jira_issue, access: read}, {$document: attachment_context, access: read}]
+      response_file: {$document: hotfix_plan, access: write}
   - id: implementation_loop
     module: {ref: implementation}
   - id: check_working_files_before_commit

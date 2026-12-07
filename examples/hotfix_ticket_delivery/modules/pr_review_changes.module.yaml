@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_pr_review_changes
-version: 0.1.1
+version: 0.1.2
 profiles:
   author:
     uses: process:github.copilot.cli/exec_task
@@ -14,8 +14,8 @@ profiles:
       allowed_tools: "{{inputs.copilot_allowed_tools}}"
       denied_tools: "{{inputs.copilot_denied_tools}}"
       extra_args: "{{inputs.copilot_extra_args}}"
-      model: "{{inputs.copilot_model}}"
-      reasoning_effort: "{{inputs.copilot_reasoning_effort}}"
+      model: "{{inputs.review_remediation_model}}"
+      reasoning_effort: "{{inputs.review_remediation_reasoning_effort}}"
 steps:
   - id: refresh_branch_from_remote
     uses: process:git.cli/pull_current_branch

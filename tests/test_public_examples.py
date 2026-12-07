@@ -200,7 +200,7 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            expected = "0.1.4" if name == "cursor_ticket_delivery" else "0.1.1"
+            expected = "0.1.4" if name == "cursor_ticket_delivery" else "0.2.0"
             self.assertEqual(root["version"], expected)
             self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
             marker = root["inputs"]["comment_marker"]

@@ -10,3 +10,4 @@ anthropic_model: claude-haiku-4-5-20251001
 anthropic_timeout_ms: 30000
 openai_compatible_base_url: https://openrouter.ai/api/v1
 openai_compatible_model: example/provider-model
+freehand_model: example-openai-model

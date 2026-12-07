@@ -2,15 +2,14 @@
 
 ## Human request
 
-The requested scope is six model integrations, checked in order with a fixed
+The requested scope is seven model integrations, checked in order with a fixed
 small prompt. Keep CLI output/history bounded, preserve usage and subprocess
 cleanup, and stop if any participant fails.
 
 ## Generated workflow explanation
 
 The [explanation snapshot](explanation.txt) is a deterministic projection
-of `workflows explain` JSON for the current `0.1.6` source. Earlier installed
-packages may contain the preceding token-limit contract. The installed
+of `workflows explain` JSON for the current `0.2.0` source. The installed
 fixture regenerates it twice and requires exact bytes. Full raw JSON
 retains platform-specific package/contract digests; the portable snapshot displays
 authored order, limits, connections and authority without inferring prompt effects.
@@ -25,21 +24,23 @@ explicit authoring home:
 
 ## Expected result
 
-CLI agent participants opt into compact output, invocation-only history, a
-65536-byte context-file limit and a 98304-byte prompt limit. Ollama uses compact
+Copilot, OpenCode, and Cursor opt into compact output, invocation-only history,
+a 65536-byte context-file limit and a 98304-byte prompt limit. Freehand applies
+its own fixed bounds and returns a compact response. Ollama uses compact
 output and its supported prompt limit, without CLI history or context-file
 settings. Native provider calls retain their own action contract. This canary
 does not scan source or create delivery working-file guards. Validate the
 completed plugin schemas separately before treating authored graph checks as
 installed-schema compatibility.
 
-`ai_agent_plugins_canary@0.1.6` invokes six providers sequentially:
-Copilot → OpenCode → Ollama → Cursor → Anthropic → OpenAI-compatible. Each is asked to return
+`ai_agent_plugins_canary@0.2.0` runs seven steps in order:
+Copilot → OpenCode → Ollama → Cursor → Anthropic → OpenAI-compatible → Freehand.
+Each is asked to return
 `AI agent plugin canary: OK.` One action failure stops the workflow; later
 providers are not tested. There are no retries or cleanup steps.
 
-The workflow does **not** assert response equality. Inspect each action's
-`response_text` and `canonical_response_text` where supplied with `runs show`.
+The workflow does **not** assert response equality. Use `runs show` to inspect
+Freehand's `response` and the other actions' `response_text` or `canonical_response_text`.
 A successful run alone does not prove the requested exact text was returned.
 
 ## Requirements and inputs
@@ -52,6 +53,7 @@ A successful run alone does not prove the requested exact text was returned.
 | `cursor.cli` | `0.1.0` | Python, Cursor Agent CLI and existing login/model access |
 | `anthropic` | `0.1.1` | Python, Anthropic Console API key, API billing and native model access |
 | `openai.compatible` | `0.1.1` | Python, OpenRouter or OpenAI API account, model access and matching API key |
+| `freehand.cli` | `0.1.0` | Python, Bash, Microsoft Freehand (`freehand-ai==0.1.3`), and an OpenAI Responses API key and model |
 
 Obtain exact packages from the [public plugin repository](https://github.com/transist-ai/transist-plugins).
 Manifests live under `plugins/<id>/plugin.yaml`. For actual installation, build
@@ -60,10 +62,11 @@ a workflow execution prerequisite. A consumer subscription is not Anthropic API
 access. Provider CLI command surfaces and login lookup must be verified separately.
 
 `inputs.example.yaml` supplies schema-valid placeholders, not runnable model IDs.
-Replace all six model inputs with account-supported values, and set `repo_path`
+Replace all seven model inputs with account-supported values, and set `repo_path`
 to an existing canonical workspace. OpenCode uses `openrouter/<model-id>`;
 Ollama needs an installed local tag. Timeouts must be positive integers;
-Anthropic permits 1–120000 milliseconds. Ignore globs are not access enforcement.
+Anthropic permits 1–120000 milliseconds. Freehand defaults to 180000 milliseconds
+and accepts 1–3600000 milliseconds. Ignore globs are not access enforcement.
 
 Configure these logical references through the runtime secret provider:
 
@@ -72,6 +75,7 @@ Configure these logical references through the runtime secret provider:
 | `OPENROUTER_KEY_PERSONAL` | `OPENROUTER_API_KEY` |
 | `ANTHROPIC_API_KEY` | `ANTHROPIC_API_KEY` |
 | `OPENAI_COMPATIBLE_API_KEY` | `OPENAI_COMPATIBLE_API_KEY` |
+| `FREEHAND_API_KEY` | `FREEHAND_API_KEY` |
 
 The first reference is the public plugin's contract name, not a stored credential.
 It cannot be renamed in this example without changing that plugin contract.
@@ -82,6 +86,8 @@ and choose a supported OpenAI Chat Completions model. Set
 `OPENAI_COMPATIBLE_API_KEY` to the key for the selected provider. Both hosts are
 allowed for the compatible step; other providers require a reviewed allowlist
 change. The other OpenCode step continues to use OpenRouter.
+Freehand uses OpenAI Responses at `api.openai.com` with its own secret reference.
+It does not use a host Freehand login or store its session in the workspace.
 
 ## Authority and effects
 
@@ -100,6 +106,7 @@ Root networking is denied. Each action requests an exact scope:
 | Cursor | `api2.cursor.sh`, `agentn.us.api5.cursor.sh`:443, TLS |
 | Anthropic | `api.anthropic.com`:443, TLS |
 | OpenAI-compatible | `openrouter.ai`, `api.openai.com`:443, TLS |
+| Freehand | `api.openai.com`:443, TLS |
 
 Redirects are disabled. These declarations are not proof of every endpoint a
 current provider CLI needs. Review additional exact endpoints rather than grant
@@ -146,7 +153,7 @@ the then-existing five participants and checked responses, supported compact/his
 budgets and usage (Ollama does not report tokens). The packages executed real
 handlers, parsers and lifecycle code; external CLI executables and native Anthropic
 HTTP were fake. Missing tooling or fixture prerequisites fail, never skip. This is not live-provider or governed
-acceptance. They do not validate the current six-provider target or establish a new
+acceptance. They do not validate the current seven-step target or establish a new
 test pass for current bytes. See [compatibility](../../docs/compatibility.md).
 
 ## Installation and deliberate execution
@@ -157,10 +164,10 @@ Review and enable process secret delivery only in that evaluation home. Check
 installed readiness with the intended inputs before deciding to execute:
 
 ```sh
-"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.1.6 --live \
+"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.2.0 --live \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 # After successful readiness and explicit review of all provider effects:
-"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.1.6 \
+"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.2.0 \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 ```
 
@@ -178,8 +185,13 @@ the plugin underneath an existing pinned run; validate and deliver an immutable
 new release or use an isolated evaluation home. Completion budgets can include
 reasoning tokens, so a 64-token budget does not guarantee visible answer text.
 
-The checked-in workflow pins `anthropic@0.1.1`, `ollama.cli@0.1.2`,
-`openai.compatible@0.1.1` and its other three plugins at `0.1.0`. The `0.1.5` canary adopted the rebuilt
+The `0.2.0` canary adds `freehand.cli@0.1.0`, `freehand_model`, and the
+`FREEHAND_API_KEY` secret reference. Earlier installed canaries keep their pins
+and inputs. Release validation needs a plugin checkout that includes Freehand and
+the `freehand` executable on `PATH` for source checks; update the release CI
+catalog pin once the plugin is available remotely.
+
+The `0.1.5` canary adopted the rebuilt
 Ollama wrapper with a verified macOS executable signature. Build it using its
 package's `build.sh`, not a stale ignored binary. This does not alter prompts,
 inputs or authority. Existing `0.1.4` installs retain their `0.1.1` pin; they are

@@ -42,7 +42,7 @@ from explanation_snapshot import render
 
 INVENTORY = {
     "edge_fault_advisory": "installed document review + local OpenAI transport",
-    "ai_agent_plugins_canary": "six real installed participants + fake providers",
+    "ai_agent_plugins_canary": "seven real installed participants + fake providers",
     "cursor_ticket_delivery": "full installed delivery graph + deterministic providers",
     "hotfix_ticket_delivery": "full installed hotfix graph + deterministic providers",
 }
@@ -148,7 +148,7 @@ if "--help" in args:
 if name == "opencode" and args[0] == "export":
     print("{}")
     raise SystemExit(0)
-prompt = sys.stdin.read() if name in ("ollama", "codex") else " ".join(args)
+prompt = sys.stdin.read() if name in ("ollama", "codex", "freehand") else " ".join(args)
 assert answer in prompt, "prompt did not reach provider"
 if name == "gh":
     assert args[:2] == ["copilot", "--"]
@@ -177,6 +177,16 @@ elif name == "cursor-agent":
 elif name == "ollama":
     assert args[:1] == ["run"]
     print(answer)
+elif name == "freehand":
+    assert args[:3] == ["-p", "-", "--json"]
+    assert args[args.index("--provider") + 1] == "openai-responses"
+    assert args[args.index("--api-key-env") + 1] == "FREEHAND_API_KEY"
+    assert os.environ["FREEHAND_API_KEY"] == "dummy-freehand-fixture"
+    assert Path(os.environ["FREEHAND_HOME"]) != Path(os.environ["HOME"])
+    print(json.dumps({"type":"session", "schema":1, "version":"0.1.3"}))
+    print(json.dumps({"type":"result", "status":"done", "summary":answer,
+        "model":args[args.index("--model") + 1],
+        "usage":{"input_tokens":3,"output_tokens":2}}))
 elif name == "codex":
     assert args[:2] == ["exec", "-"]
     assert "--output-last-message" in args
@@ -831,7 +841,7 @@ def edge(binary: Path, plugins: Path, base: Path) -> None:
 
 
 def canary(binary: Path, plugins: Path, base: Path) -> None:
-    """Dispatch six real installed participants with fake CLI/HTTP boundaries."""
+    """Dispatch seven real installed participants with fake CLI/HTTP boundaries."""
     from installed_delivery import DeliveryDriver
 
     workflow = ROOT / "examples/ai_agent_plugins_canary/workflow.yaml"
@@ -840,12 +850,13 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
     try:
         fake = driver.root / "bin"
         fake.mkdir()
-        for name in ("gh", "copilot", "opencode", "cursor-agent", "ollama"):
+        for name in ("gh", "copilot", "opencode", "cursor-agent", "ollama", "freehand"):
             path = fake / name
             path.write_text(f"#!{fixture_python()}\n" + PROVIDER)
             path.chmod(0o755)
         driver.env["PATH"] = str(fake) + os.pathsep + driver.env["PATH"]
         driver.env["CURSOR_AGENT_PATH"] = str(fake / "cursor-agent")
+        driver.env["FREEHAND_API_KEY"] = "dummy-freehand-fixture"
         config = driver.home / "config.yaml"
         meta = yaml.safe_load(config.read_text())
         meta["policy"]["child_env"] = {
@@ -883,6 +894,7 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
                         "cursor",
                         "anthropic",
                         "openai_compatible",
+                        "freehand",
                     )
                 },
             }
@@ -902,11 +914,23 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
                     recorded = state["steps"][step["id"]]
                     result = recorded["last_result"]
                     payload = recorded["last_request"]["input"]
+                    freehand = step["id"] == "freehand_canary"
+                    response_key = "response" if freehand else "response_text"
                     require(
-                        result["output"]["response_text"].strip() == ANSWER,
+                        result["output"][response_key].strip() == ANSWER,
                         "canary provider returned unexpected content",
                     )
-                    if step["id"] not in routes:
+                    if freehand:
+                        require(
+                            result["output"]
+                            == {
+                                "response": ANSWER,
+                                "model": "fixture",
+                                "provider": "openai-responses",
+                            },
+                            "Freehand compact result changed",
+                        )
+                    elif step["id"] not in routes:
                         require(
                             payload["max_prompt_bytes"] == 98304,
                             "prompt budget changed",

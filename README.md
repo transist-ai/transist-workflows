@@ -14,7 +14,7 @@ peer helper has known Linux and macOS failures. See [validation limits](docs/val
 | Example | Demonstrates | Requirements and effects |
 | --- | --- | --- |
 | [Edge fault advisory](examples/edge_fault_advisory/README.md) | Read → managed diagnostic review → model → managed response | Shell and OpenAI-compatible plugins; sends exact reviewed bytes to OpenRouter only after approval |
-| [Agent plugin canary](examples/ai_agent_plugins_canary/README.md) | Six model/CLI participants with action-bound setting profiles | Provider CLIs, models and authentication; external calls, local Ollama, and Cursor state writes |
+| [Agent plugin canary](examples/ai_agent_plugins_canary/README.md) | Seven model/CLI participants, including Microsoft Freehand | Provider CLIs, models and authentication; external calls, local Ollama, and Cursor state writes |
 | [Cursor ticket delivery](examples/cursor_ticket_delivery/README.md) | Planning, review gates, implementation, validation and PR delivery | Jira, Cursor, OpenSpec, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 | [Hotfix ticket delivery](examples/hotfix_ticket_delivery/README.md) | Direct implementation and PR remediation without plan generation | Jira, Copilot, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 

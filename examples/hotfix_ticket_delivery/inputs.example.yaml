@@ -2,4 +2,6 @@
 repo_path: /path/to/example-repository
 jira_ticket_id: PROJ-123
 jira_site_url: https://example.atlassian.net
-copilot_model: gpt-6-sol
+enable_planning: false
+pr_draft_model: gpt-6-sol
+review_remediation_model: gpt-6-sol

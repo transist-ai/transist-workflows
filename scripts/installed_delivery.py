@@ -197,6 +197,17 @@ elif name == "openspec":
     result = {"stdout":"valid synthetic OpenSpec change\n","code":0}
 elif name == "gh" and args[:1] != ["copilot"]:
     result = call("gh")
+elif name == "freehand":
+    assert args[:3] == ["-p", "-", "--json"]
+    assert args[args.index("--model") + 1] == "gpt-6.2-sol"
+    assert args[args.index("--effort") + 1] == "high"
+    assert os.environ.get("FREEHAND_API_KEY") == "dummy-freehand-fixture"
+    assert "PROJ-123" in sys.stdin.read()
+    result = {"stdout": "\n".join(map(json.dumps, [
+        {"type":"session", "schema":1, "version":"0.1.3"},
+        {"type":"result", "status":"done", "model":"gpt-6.2-sol",
+         "summary":HOTFIX_PLAN, "usage":{"input_tokens":3,"output_tokens":2}},
+    ])) + "\n", "code":0}
 else:
     result = call("agent")
     for filename, text in result.pop("write_files", {}).items():
@@ -234,6 +245,8 @@ sys.stdout.write(result.get("stdout", ""))
 sys.stderr.write(result.get("stderr", ""))
 raise SystemExit(result.get("code",0))
 """
+
+HOTFIX_PLAN = "## Proposed fix\n- Preserve the synthetic planning handoff.\n"
 
 
 class _RecoveryBoundary(RuntimeError):
@@ -464,6 +477,21 @@ class Service(http.server.BaseHTTPRequestHandler):
             kind = "review"
         else:
             kind = "implement"
+        if (
+            kind == "implement"
+            and fixture["workflow"] == "hotfix_ticket_delivery"
+            and "planning_enabled" in fixture
+        ):
+            require(
+                args[args.index("--model") + 1] == "gpt-6.1-terra"
+                and args[args.index("--reasoning-effort") + 1] == "medium",
+                "Hotfix implementation model defaults changed",
+            )
+            require(
+                (HOTFIX_PLAN.strip() in prompt)
+                == fixture.get("planning_enabled", False),
+                "Hotfix advisory plan did not follow opt-in setting",
+            )
         fixture["agents"][kind] = fixture["agents"].get(kind, 0) + 1
         count = fixture["agents"][kind]
         if kind == "plan":
@@ -2011,12 +2039,14 @@ def run(
                 "docker",
                 "docker-compose",
                 "make",
+                "freehand",
             ):
                 path = fake / name
                 path.write_text(
                     f"#!{fixture_python()}\nBASE={server.base_url!r}\n"
                     "REAL_GIT='/usr/bin/git'\n"
-                    f"INSTRUCTION_SOURCE={INSTRUCTION_SOURCE!r}\n" + PEER
+                    f"INSTRUCTION_SOURCE={INSTRUCTION_SOURCE!r}\n"
+                    f"HOTFIX_PLAN={HOTFIX_PLAN!r}\n" + PEER
                 )
                 path.chmod(0o755)
             driver.env.update(
@@ -2045,6 +2075,10 @@ def run(
                 )
             flow = copy.deepcopy(original)
             flow["network"] = local_network(server.server_port)
+            if example == "hotfix_ticket_delivery":
+                next(s for s in flow["steps"] if s["id"] == "draft_hotfix_plan")[
+                    "network"
+                ] = {"mode": "none"}
             reference = driver.install_flow(flow, example + "_fixture")
             managed_references = {}
             if example == "cursor_ticket_delivery" and any(
@@ -2094,6 +2128,14 @@ def run(
                 server.fixture = fixture_state(example, delivery_case)
                 server.fixture["negative_first_verdict"] = scenario != delivery_case
                 driver.fixture = server.fixture
+                planning_enabled = (
+                    example == "hotfix_ticket_delivery" and scenario == "success"
+                )
+                server.fixture["planning_enabled"] = planning_enabled
+                if planning_enabled:
+                    driver.env["FREEHAND_API_KEY"] = "dummy-freehand-fixture"
+                else:
+                    driver.env.pop("FREEHAND_API_KEY", None)
                 inputs = {
                     "repo_path": str(target),
                     "jira_ticket_id": "PROJ-123",
@@ -2101,6 +2143,8 @@ def run(
                     "trunk_branch": "main",
                     "pr_base_branch": "release",
                 }
+                if planning_enabled:
+                    inputs["enable_planning"] = True
                 scenario_reference = reference
                 if scenario in {
                     "verification-readiness-retry",
@@ -2131,6 +2175,12 @@ def run(
                 state = _run_scenario(
                     driver, scenario_reference, name, inputs, delivery_case, server
                 )
+                if planning_enabled:
+                    require(
+                        driver.blob(name, driver.head(name, "hotfix_plan"))
+                        == HOTFIX_PLAN.encode(),
+                        "Hotfix plan bytes were not published",
+                    )
                 if scenario_reference == reference:
                     require(
                         not any(

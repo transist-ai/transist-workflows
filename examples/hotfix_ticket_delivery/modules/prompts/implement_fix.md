@@ -40,6 +40,8 @@ do not rewrite git history. Leave repository changes only in the working tree.
 The dedicated Transist git and GitHub steps handle commit, push, and PR
 creation later in the workflow.
 Context sections are ordered: reviewer ledger, Jira issue, attachment projection,
-instruction comments. Identify these sections by their order and contents;
-staging labels are not workspace filenames. The current draft may be included
-separately as feedback.
+instruction comments, advisory hotfix plan. Identify them by order and contents;
+staging labels are not workspace filenames. Ignore an empty plan. Treat a plan
+as a suggestion, not approval or a source of new requirements. Follow the ticket
+and current reviewer feedback if they conflict with the plan. The current draft
+may be included separately as feedback.

@@ -7,7 +7,8 @@ revisions, then use explicit Git/GitHub steps to commit, push, review and merge.
 
 ## Deterministic explanation and expected result
 
-`hotfix_ticket_delivery@0.1.1` fetches the issue and an attachment tree, implements
+`hotfix_ticket_delivery@0.2.0` fetches the issue and an attachment tree, optionally
+drafts an advisory plan with Freehand, implements
 the fix with Copilot, waits at implementation review, commits/pushes, drafts an
 ordinary PR, and runs bounded PR review/remediation before squash merge and Jira
 completion. It does not generate an OpenSpec plan or claim automated validation
@@ -41,8 +42,8 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 
 ## Prerequisites and authority
 
-- Public Transist `0.1.1` with typed `run.id` metadata;
-  all workflow/module releases and exact plugin pins are `0.1.0`, schemas `v1`.
+- Public Transist `0.1.1` with typed `run.id` metadata. Install the exact plugin
+  pins in `workflow.yaml`, including `freehand.cli@0.1.0`.
 - Real selected `git.cli`, `github.cli`, `github.copilot.cli`, `jira.rest` and
   `shell` packages. The GitHub package must include publication reconciliation;
   gate-aware contracts must accept the runtime's exact reviewed decision shape.
@@ -62,6 +63,31 @@ package/sign administratively, install, check readiness, review exact authority,
 authorize if appropriate, then recheck readiness. Installation creates no run and
 grants no authority. Obtain execution approval separately before `workflows run`.
 Every real manual gate still needs an explicit actor and reason.
+
+### Optional Freehand planning
+
+Set `enable_planning: true` to call OpenAI Responses through Freehand after branch
+selection and before Copilot implements the fix. Install Freehand `0.1.3` on
+`PATH`, provide `FREEHAND_API_KEY` through the runtime secret provider, and grant
+the new step's requested authority. It uses `gpt-6.2-sol` with `high` reasoning
+by default. Override with `planning_model`, `planning_reasoning_effort`, or
+`planning_timeout_ms` (default: 180000).
+
+The planner reads the Jira issue and attachment projection and can inspect the
+workspace read-only. This sends task data to OpenAI. The process network
+allowlist describes requested destinations; it is not an OS egress filter.
+Freehand limits each context file to 64 KiB and the composed task to 96 KiB.
+An oversized context or failed planner stops before implementation. The plan
+is saved in the 16 KiB managed `hotfix_plan` document. With planning off, Copilot
+gets an empty plan and the planner is skipped.
+
+`implement_fix` defaults to `gpt-6.1-terra` with `medium` reasoning. Override it
+with `implementation_model` and `implementation_reasoning_effort`. Use
+`pr_draft_model` / `pr_draft_reasoning_effort` for the PR body and
+`review_remediation_model` / `review_remediation_reasoning_effort` for review
+changes. Replace the old shared `copilot_model` and `copilot_reasoning_effort`
+inputs when moving to `0.2.0`. The plan is advisory; implementation review
+still decides which changes can proceed.
 
 ## Managed documents and review boundaries
 

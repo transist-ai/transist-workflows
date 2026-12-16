@@ -27,7 +27,7 @@ scripts, tests, and four example trees can enter the reviewed snapshot. Relative
 Markdown links must resolve to files or directories represented in that snapshot.
 The gate is a content review aid, not proof that arbitrary secrets are absent.
 
-The example checker requires **Transist 0.1.1** and exact plugin versions from
+The example checker requires **Transist `0.2.0`** and exact plugin versions from
 `plugins/<id>/plugin.yaml` in the explicit public checkout. It checks every
 declared module, assets, metadata, conflicting pins and duplicate IDs.
 Control expressions reject unsupported word-form `and`/`or` operators; use
@@ -94,7 +94,7 @@ codes `step_output`, `mutable_variable`, `input_schema` and `deferred_to_dispatc
 Authority, grants, secret references and known payload fields are still checked;
 warnings, failed/malformed references and other incomplete checks block. This
 does not turn dispatch-time schema checks or provider probes into static passes.
-Transist 0.1.1 on macOS protects the whole `/private/tmp` tree from external
+The runtime on macOS protects the whole `/private/tmp` tree from external
 filesystem grants. A workflow grant to `~/.cursor` therefore overlaps that
 protected root when the isolated user HOME is under `/tmp`. On macOS use
 `--home-base "$PWD/tmp"` from the repository root instead. The repository's
@@ -121,9 +121,10 @@ Existing checker arguments `--transist`, `--plugins-dir`, `--home-base` and
 repeatable `--example` work (`--home-base` aliases `--fixture-base`). Explicit
 matching runtime/admin binaries and an existing absolute fixture base are required;
 `--transist-bin` and `--transist-admin` are binary-argument aliases. Version checks
-require 0.1.0, while printed binary digests and the verified release record establish
-the intended source tuple. Admin is checked for provenance; this runner performs
-no Transist signing/private-key operation.
+require `0.2.0`, while printed binary digests and the verified release record
+identify the binaries used. Delivery sign-off tests use the matching admin binary
+and disposable publisher and reviewer keys. The keys are created outside the
+fixture runtime home and deleted when the fixture closes.
 
 The finite inventory registers required runners for all four maintained examples.
 Repeated selectors run once; unknown/missing runners and failed scenarios return
@@ -134,6 +135,10 @@ four examples plus all three authoring fixtures on both native platforms. To run
 the full gate, omit every `--example` selector from the command above. Selected runs
 remain useful diagnostics but cannot substitute for that inventory.
 
+Run just the merge sign-off scenarios with `--signoff-only`. Add
+`--example cursor_ticket_delivery` or `--example hotfix_ticket_delivery` to select
+one workflow. The unfiltered run includes the sign-off scenarios for both.
+
 ### Conversational authoring fixtures
 
 ```sh
@@ -142,7 +147,7 @@ python -B scripts/check_authoring_fixtures.py --transist "$TRANSIST_BIN" \
 python -B -m unittest discover -s tests -p test_conversational_authoring.py -v
 ```
 
-An existing absolute disposable `--fixture-base` and explicit matching 0.1.0
+An existing absolute disposable `--fixture-base` and explicit matching `0.2.0`
 binaries are required. Repeatable `--fixture` selects diagnostic_advisory,
 approved_draft_publication or two_approval_revision; `--list` lists inventory only.
 Without selectors all three are required. The unfiltered

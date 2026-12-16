@@ -51,7 +51,7 @@ remains a failed run. There is no revision loop or automatic approval.
 
 ## Validation and deliberate execution
 
-Requirements: the verified public Transist 0.1.1 binary, Python 3.11 with the pinned
+Requirements: the verified Transist `0.2.0` binary, Python 3.11 with the pinned
 dependencies, and `shell@0.1.0` / `openai.compatible@0.1.1` manifests from the
 matching plugin checkout. Supply credentials externally through the runtime
 secret provider, never through inputs, prompt text or documents.
@@ -82,10 +82,11 @@ companion inspection server attached to the same home, its Gates view opens the
 exact document content. Then make a deliberate decision:
 
 ```sh
-"$TRANSIST_BIN" --home "$RUN_HOME" runs show RUN_ID
+"$TRANSIST_BIN" --home "$RUN_HOME" runs status RUN_ID
+"$TRANSIST_BIN" --home "$RUN_HOME" runs gate review-request RUN_ID --format json
 "$TRANSIST_BIN" --home "$RUN_HOME" runs gate approve RUN_ID diagnostic-transfer \
-  --actor YOUR_NAME --reason REVIEWED_DOCUMENT
-# Or: runs gate reject RUN_ID diagnostic-transfer --actor YOUR_NAME --reason REJECTED
+  --review-request-id REVIEW_REQUEST_ID
+# To reject, replace approve with reject and use the same inspected ID.
 "$TRANSIST_BIN" --home "$RUN_HOME" runs show RUN_ID --format json
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate public example graphs with Transist 0.1.1; never dispatch a workflow.
+"""Validate public example graphs with Transist 0.2.0; never dispatch a workflow.
 
 Only source-mode `workflows check --path` is used. Installed-workflow readiness
 can probe adapters and is deliberately excluded. No environment credentials are
@@ -25,7 +25,7 @@ import yaml
 from check_public_snapshot import EXAMPLES, regular_file
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 SEMVER = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     r"(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -610,12 +610,12 @@ def stage_plugin(manifest_path: Path, scratch: Path, env: dict[str, str]) -> Pat
     return package / "plugin.yaml"
 
 
-def configure_static_home(home: Path) -> None:
-    """Enable process-delivery metadata only in the disposable standalone home."""
+def configure_static_home(home: Path, *, mode: str = "standalone") -> None:
+    """Enable process-delivery metadata only in the disposable validation home."""
     path = home / "config.yaml"
     config = load_yaml(path)
-    if config.get("runtime", {}).get("mode") != "standalone":
-        raise CheckError("disposable home did not initialize in standalone mode")
+    if config.get("runtime", {}).get("mode") != mode:
+        raise CheckError(f"disposable home did not initialize in {mode} mode")
     policy = config.setdefault("policy", {})
     delivery = policy.setdefault("remote_secret_delivery", {})
     delivery["process"] = True

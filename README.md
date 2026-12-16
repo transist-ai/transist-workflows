@@ -4,10 +4,8 @@ Self-contained example workflows for the [Transist runtime](https://github.com/t
 These are reviewed **authored sources**, not a signed workflow distribution.
 Examples use Apache-2.0; the runtime is a separate MPL-2.0 project.
 
-**Experimental source-only release.** Runtime 0.1.1 source validation and selected
-synthetic regressions do not establish production or live-provider readiness.
-Full installed-example/authoring-fixture acceptance is deferred because the pinned
-peer helper has known Linux and macOS failures. See [validation limits](docs/validation.md).
+**Experimental source-only release.** The delivery workflows target Transist
+`0.2.0`. See [validation](docs/validation.md) for the acceptance status.
 
 ## Examples
 
@@ -79,10 +77,10 @@ Use fresh disposable homes; historical signed packages do not validate these byt
 
 ## Setup and compatibility
 
-See the [latest published Transist runtime](https://github.com/transist-ai/transist/releases/latest).
-The recorded validation baseline is **Transist 0.1.1**; later runtime releases
-require their own compatibility validation. Plugin releases and pins are
-independent; use the exact versions declared by each workflow.
+Use **Transist `0.2.0`** and the matching admin binary. Plugin releases and pins
+are independent; use the exact versions declared by each workflow. In governed
+mode, Cursor and Hotfix require signed approval before merge. In standalone
+mode they record a sign-off skip and continue.
 Select the executable explicitly; do not assume the version on `PATH` matches.
 See [compatibility](docs/compatibility.md) for source revisions, exact plugin
 pins, build prerequisites, and the distinction between static and live checks.

@@ -438,7 +438,8 @@ class ExampleCheckerTests(unittest.TestCase):
         binary.write_text("fixture")
         binary.chmod(0o700)
         for output, code, success in (
-            (b"transist 0.1.1\n", 0, True),
+            (b"transist 0.2.0\n", 0, True),
+            (b"transist 0.1.1\n", 0, False),
             (b"transist 0.1.0\n", 0, False),
             (b"transist 0.12.0\n", 0, False),
             (b"transist 0.11.0\n", 0, False),
@@ -446,9 +447,9 @@ class ExampleCheckerTests(unittest.TestCase):
             (b"transist 0.1.0\nadditional text\n", 0, False),
             (b"malformed", 0, False),
             (b"transist 0.1.0\n", 1, False),
-            (b"transist 0.1.1-extra\n", 0, False),
-            (b"transist 0.1.1\nadditional text\n", 0, False),
-            (b"transist 0.1.1\n", 1, False),
+            (b"transist 0.2.0-extra\n", 0, False),
+            (b"transist 0.2.0\nadditional text\n", 0, False),
+            (b"transist 0.2.0\n", 1, False),
         ):
             result = subprocess.CompletedProcess([], code, output, b"")
             with patch.object(checker.subprocess, "run", return_value=result):

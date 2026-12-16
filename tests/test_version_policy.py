@@ -147,7 +147,7 @@ class VersionPolicyTests(unittest.TestCase):
         self.assertEqual(
             checker.plugin_manifests(self.root, pins, actions), [self.plugin]
         )
-        self.assertEqual(checker.VERSION, "0.1.1")
+        self.assertEqual(checker.VERSION, "0.2.0")
 
     def test_valid_versions_in_every_position(self) -> None:
         """Accept valid SemVer at each graph and dependency boundary."""

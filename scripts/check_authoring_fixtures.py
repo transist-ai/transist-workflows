@@ -24,7 +24,13 @@ from typing import Iterator
 import yaml
 
 from check_examples import CheckError, ROOT, inspect_graph, load_yaml
-from check_installed_examples import executable, fixture_python, local_network, require
+from check_installed_examples import (
+    executable,
+    feedback_request_id,
+    fixture_python,
+    local_network,
+    require,
+)
 from installed_delivery import DeliveryDriver
 from source_identity import source_identity
 
@@ -245,12 +251,18 @@ def gate(state: dict, step: str, document: str) -> dict:
 
 def decide(driver: DeliveryDriver, name: str, gate_id: str, decision: str) -> dict:
     """Record only an explicitly authorized synthetic fixture decision via CLI."""
+    _, request = driver.gate(name)
+    require(request["gate_id"] == gate_id, "unexpected authoring fixture gate")
     driver.cli(
         "runs",
         "gate",
         decision,
         name,
         gate_id,
+        "--review-request-id",
+        feedback_request_id(
+            driver.cli("runs", "gate", "review-request", name), request
+        ),
         "--actor",
         "synthetic-fixture-reviewer",
         "--reason",

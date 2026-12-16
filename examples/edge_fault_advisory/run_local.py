@@ -143,8 +143,8 @@ def main(argv: list[str] | None = None) -> int:
             check=True,
             timeout=15,
         ).stdout.strip()
-        if version != "transist 0.1.1":
-            raise ValueError("This example requires the tested Transist 0.1.1 release")
+        if version != "transist 0.2.0":
+            raise ValueError("This example requires the tested Transist 0.2.0 release")
     except (OSError, ValueError, yaml.YAMLError, subprocess.SubprocessError):
         parser.error("Runtime or exact plugin prerequisite is invalid")
     temp_root = REPO / "tmp"

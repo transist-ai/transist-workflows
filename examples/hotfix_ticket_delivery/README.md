@@ -7,7 +7,7 @@ revisions, then use explicit Git/GitHub steps to commit, push, review and merge.
 
 ## Deterministic explanation and expected result
 
-`hotfix_ticket_delivery@0.2.0` fetches the issue and an attachment tree, optionally
+`hotfix_ticket_delivery@0.2.1` fetches the issue and an attachment tree, optionally
 drafts an advisory plan with Freehand, implements
 the fix with Copilot, waits at implementation review, commits/pushes, drafts an
 ordinary PR, and runs bounded PR review/remediation before squash merge and Jira
@@ -42,7 +42,7 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 
 ## Prerequisites and authority
 
-- Public Transist `0.1.1` with typed `run.id` metadata. Install the exact plugin
+- Transist `0.2.0` with typed `run.id` metadata. Install the exact plugin
   pins in `workflow.yaml`, including `freehand.cli@0.1.0`.
 - Real selected `git.cli`, `github.cli`, `github.copilot.cli`, `jira.rest` and
   `shell` packages. The GitHub package must include publication reconciliation;
@@ -62,7 +62,11 @@ with representative inputs. For governed delivery follow [governed use](../../do
 package/sign administratively, install, check readiness, review exact authority,
 authorize if appropriate, then recheck readiness. Installation creates no run and
 grants no authority. Obtain execution approval separately before `workflows run`.
-Every real manual gate still needs an explicit actor and reason.
+Manual feedback uses the current review request ID; Request changes requires a
+comment. After the PR review loop, `merge-approval` presents the PR, approval
+checks and mergeability. Governed mode requires a signed decision before
+merging. Standalone records a skip and continues.
+See [signed merge approval](../../docs/governed-use.md#signed-merge-approval).
 
 ### Optional Freehand planning
 

@@ -49,7 +49,7 @@ reverse Git mutations or external Jira/GitHub effects.
   review. Export approved handoffs explicitly inside that scope.
 
 See the runtime's
-[workflow schema](https://github.com/transist-ai/transist/blob/v0.1.0/docs/public/reference/workflow-schema.md)
+[workflow schema](https://github.com/transist-ai/transist/blob/c38db26a72b3451e7069c86752ad2e7028fe7d72/docs/public/reference/workflow-schema.md)
 for the complete contract. Operational intermediates stay in managed documents;
 source and OpenSpec deliverables stay in Git. Never add ignore rules as a storage
 workaround.
@@ -97,11 +97,11 @@ input keys with reviewed operational values and no credentials.
 
 ```sh
 "$TRANSIST_BIN" workflows install --package /path/to/new-package --home "$TRANSIST_HOME"
-"$TRANSIST_BIN" workflows check --workflow ID@0.1.0 \
+"$TRANSIST_BIN" workflows check ID@VERSION \
   --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
-"$TRANSIST_BIN" workflows authorize --workflow ID@0.1.0 \
+"$TRANSIST_BIN" workflows authorize ID@VERSION \
   --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
-"$TRANSIST_BIN" workflows check --workflow ID@0.1.0 \
+"$TRANSIST_BIN" workflows check ID@VERSION \
   --inputs-file /path/to/local-inputs.json --output /path/to/readiness.json --home "$TRANSIST_HOME"
 ```
 
@@ -112,13 +112,54 @@ does not grant authority, import roots, bind inputs or create a run.
 Execution is a separate, deliberate decision after successful readiness:
 
 ```sh
-"$TRANSIST_BIN" workflows run --workflow ID@0.1.0 \
+"$TRANSIST_BIN" workflows run ID@VERSION \
   --inputs-file /path/to/local-inputs.json --readiness-file /path/to/readiness.json \
   --trusted-execution --home "$TRANSIST_HOME"
 ```
 
-Review manual gates explicitly, with actor and reason. Inspect durable run state
-with `runs show`, `runs preflight` and `runs tail`. A source correction requires
+For manual document feedback, inspect `runs gate review-request RUN_ID --format json`.
+Use the returned `review_request_id` with `--review-request-id` on `approve`,
+`reject`, or `request-changes`. Request changes needs a `--reason`; actor and
+other reasons are optional. Keep the same ID when retrying a submission.
+
+Inspect run state with `runs show`, `runs preflight` and `runs tail`. A source correction requires
 a new package and fresh run; retry cannot replace a run's frozen recipe. To
 roll back an example, retain prior immutable versions and stop initiating the
 new version; do not rewrite existing run records.
+
+## Signed merge approval
+
+Cursor and Hotfix stop at `merge-approval` after PR review, even when all
+checks pass. Governed mode requires a signed approval or rejection. Standalone
+records a skip and continues. A signed rejection stops delivery before merge
+and Jira completion. The sign-off reviews the saved PR and check documents.
+The merge action has no expected-head-SHA field, so the signature does not lock
+the remote PR head. Review the current PR head before signing.
+
+In the runtime home, grant the reviewer access to the exact installed version:
+
+```sh
+"$TRANSIST_BIN" approvers register reviewer --display "Release reviewer" --public-key reviewer.pub
+"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.5 \
+  --gate merge-approval --all-decisions
+"$TRANSIST_BIN" runs gate request RUN_ID merge-approval --output request.json
+```
+
+For Hotfix, use `hotfix_ticket_delivery@0.2.1`. Transfer the exact reviewed
+documents and `request.json` to the signing machine. Verify the documents against
+the request and use the digest shown by the trusted runtime console:
+
+```sh
+transist-admin gate sign --request request.json --expected-sha256 REQUEST_SHA256 \
+  --private-key-file reviewer.key --decision approved \
+  --reason "Reviewed the PR and checks" --output signed.json
+```
+
+Use `--decision rejected` and a reason to stop the merge. Return only `signed.json`
+to the runtime machine:
+
+```sh
+"$TRANSIST_BIN" runs gate submit signed.json
+"$TRANSIST_BIN" runs gate evidence RUN_ID --request-id REQUEST_ID --output receipt.json
+transist-admin gate verify --evidence receipt.json --public-key reviewer.pub
+```

@@ -32,6 +32,7 @@ import yaml
 from check_examples import (
     CheckError,
     ROOT,
+    VERSION,
     configure_static_home,
     inspect_graph,
     isolated_environment,
@@ -310,7 +311,7 @@ def fixture_python() -> Path:
 
 
 def executable(path: Path, identity: str) -> Path:
-    """Require an explicit 0.1.1 binary; version alone is not provenance."""
+    """Require the selected runtime release; version alone is not provenance."""
     require(
         path.is_absolute() and path.is_file() and os.access(path, os.X_OK),
         f"{identity} must be an absolute executable path",
@@ -323,8 +324,8 @@ def executable(path: Path, identity: str) -> Path:
     )
     require(
         result.returncode == 0
-        and result.stdout.strip() == f"{identity} 0.1.1".encode(),
-        f"{identity} must report version 0.1.1",
+        and result.stdout.strip() == f"{identity} {VERSION}".encode(),
+        f"{identity} must report version {VERSION}",
     )
     print(f"BINARY {identity} sha256={hashlib.sha256(path.read_bytes()).hexdigest()}")
     return path.resolve()

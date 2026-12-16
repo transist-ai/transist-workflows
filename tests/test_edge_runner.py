@@ -193,7 +193,7 @@ class EdgeRunnerTests(unittest.TestCase):
                 ), patch.object(
                     runner.subprocess,
                     "run",
-                    return_value=subprocess.CompletedProcess([], 0, "transist 0.1.1\n"),
+                    return_value=subprocess.CompletedProcess([], 0, "transist 0.2.0\n"),
                 ), patch.object(
                     runner.tempfile, "mkdtemp", return_value=str(root)
                 ), patch.object(

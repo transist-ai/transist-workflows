@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate public example graphs with Transist 0.1.1; never dispatch a workflow.
+"""Validate public example graphs with Transist 0.2.0; never dispatch a workflow.
 
 Only source-mode `workflows check --path` is used. Installed-workflow readiness
 can probe adapters and is deliberately excluded. No environment credentials are
@@ -25,7 +25,7 @@ import yaml
 from check_public_snapshot import EXAMPLES, regular_file
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 SEMVER = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     r"(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"

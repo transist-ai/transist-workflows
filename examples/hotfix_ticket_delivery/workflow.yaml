@@ -1,6 +1,6 @@
 schema: transist.flow.v1
 id: hotfix_ticket_delivery
-version: 0.2.0
+version: 0.2.1
 plugins: {freehand.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.1.0, shell: 0.1.0}
 modules:
   implementation: {path: modules/implementation.module.yaml}
@@ -235,6 +235,11 @@ steps:
     with: {output_mode: compact, issue_key: "{{inputs.jira_ticket_id}}", site_url: "{{inputs.jira_site_url}}", status_name: "{{inputs.under_review_status}}", secret_refs: [JIRA_AUTH_HEADER]}
   - id: pr_review_loop
     module: {ref: pr_review}
+  - id: approve_merge
+    control: control.gate.signoff
+    with:
+      gate_id: merge-approval
+      review_documents: [pr, pr_approvals, pr_mergeability]
   - id: merge_pull_request
     uses: process:github.cli/pr_merge
     with: {output_mode: compact, method: squash, delete_remote_branch: true, output_file: {$document: pr, access: write}}

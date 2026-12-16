@@ -37,6 +37,7 @@ from check_installed_examples import (
     Driver,
     ROOT,
     TERMINAL,
+    feedback_request_id,
     fixture_python,
     local_network,
     require,
@@ -1707,6 +1708,10 @@ def drive(
             decision,
             name,
             gate_id,
+            "--review-request-id",
+            feedback_request_id(
+                driver.cli("runs", "gate", "review-request", name), request
+            ),
             "--actor",
             "fixture-reviewer",
             "--reason",

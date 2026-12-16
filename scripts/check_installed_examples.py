@@ -215,6 +215,21 @@ def require(condition: bool, message: str) -> None:
         raise CheckError(message)
 
 
+def feedback_request_id(
+    result: subprocess.CompletedProcess[str], expected_request: dict
+) -> str:
+    """Bind a fixture decision to the exact document review it inspected."""
+    current = json.loads(result.stdout)
+    review_id = current.get("review_request_id")
+    require(
+        isinstance(review_id, str)
+        and bool(review_id)
+        and current.get("review_request") == expected_request,
+        "current feedback request differs from the inspected document review",
+    )
+    return review_id
+
+
 def _exception_details(error: BaseException) -> dict[str, object]:
     """Extract bounded exception metadata without messages, locals or source text.
 
@@ -576,14 +591,18 @@ class Driver:
             time.sleep(0.05)
         raise CheckError("installed run did not settle")
 
-    def decide(self, name: str, decision: str) -> dict:
+    def decide(self, name: str, decision: str, request: dict) -> dict:
         """Record a fake-fixture decision and resume through the public CLI."""
         self.cli(
             "runs",
             "gate",
             decision,
             name,
-            "diagnostic-transfer",
+            request["gate_id"],
+            "--review-request-id",
+            feedback_request_id(
+                self.cli("runs", "gate", "review-request", name), request
+            ),
             "--actor",
             "fixture-reviewer",
             "--reason",
@@ -606,16 +625,7 @@ class Driver:
         for name in self.runs:
             state = json.loads(self.cli("runs", "show", name).stdout)
             if state["status"] == "blocked":
-                self.cli(
-                    "runs",
-                    "gate",
-                    "reject",
-                    name,
-                    "--actor",
-                    "fixture-reviewer",
-                    "--reason",
-                    "offline fixture cleanup",
-                )
+                self.decide(name, "reject", review(state))
                 require(self.wait(name)["status"] in TERMINAL, "fixture cleanup failed")
             elif state["status"] not in TERMINAL:
                 self.cli("runs", "cancel", name)
@@ -772,8 +782,25 @@ def edge(binary: Path, plugins: Path, base: Path) -> None:
                     require(
                         len(server.requests) == before, "waiting resume called provider"
                     )
+                if scenario == "approved":
+                    request_id = feedback_request_id(
+                        driver.cli("runs", "gate", "review-request", name), request
+                    )
+                    for decision, arguments in (
+                        ("approve", ()),
+                        ("approve", ("--review-request-id", "stale-request")),
+                        ("request-changes", ("--review-request-id", request_id)),
+                    ):
+                        result = driver.cli(
+                            "runs", "gate", decision, name, *arguments, ok=False
+                        )
+                        require(result.returncode != 0, "invalid feedback was accepted")
+                        require(
+                            review(driver.wait(name)) == request,
+                            "invalid feedback changed the blocked review",
+                        )
                 final = driver.decide(
-                    name, "reject" if scenario == "rejected" else "approve"
+                    name, "reject" if scenario == "rejected" else "approve", request
                 )
                 if scenario in {"rejected", "changed"}:
                     require(

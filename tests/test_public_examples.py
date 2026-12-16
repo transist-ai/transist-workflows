@@ -491,12 +491,14 @@ class PublicExamplesTests(unittest.TestCase):
                     s["with"]["gate_id"]: s["control"]
                     for module in (owner / "modules").glob("*.module.yaml")
                     for s in checker.load_yaml(module)["steps"]
-                    if s.get("control") in {"control.gate.manual", "control.gate.signoff"}
+                    if s.get("control")
+                    in {"control.gate.manual", "control.gate.signoff"}
                 }
                 self.assertEqual(
                     nested_gates,
                     dict.fromkeys(
-                        manual_gates | {"implementation-review", "review-cycle-decision"},
+                        manual_gates
+                        | {"implementation-review", "review-cycle-decision"},
                         "control.gate.manual",
                     ),
                 )

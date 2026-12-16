@@ -399,7 +399,15 @@ def provider() -> Iterator[http.server.ThreadingHTTPServer]:
 class Driver:
     """Retain one isolated installed home and bounded CLI transcript per fixture."""
 
-    def __init__(self, binary: Path, plugins: Path, base: Path, name: str) -> None:
+    def __init__(
+        self,
+        binary: Path,
+        plugins: Path,
+        base: Path,
+        name: str,
+        *,
+        mode: str = "standalone",
+    ) -> None:
         self.peer_helper = peer_controller(plugins)
         self.root = Path(tempfile.mkdtemp(prefix=name + "-", dir=base)).resolve()
         self.binary = binary
@@ -419,9 +427,13 @@ class Driver:
         self.sequence = 0
         self.transport = None
         self.transport_sequence = 0
+        self.signing = None
         print(f"FIXTURE {name}: {self.root}", flush=True)
-        self.cli("home", "init", "--mode", "standalone")
-        configure_static_home(self.home)
+        self.cli("home", "init", "--mode", mode)
+        if mode == "standalone":
+            configure_static_home(self.home)
+        else:
+            configure_static_home(self.home, mode=mode)
 
     def cli(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess:
         """Run current CLI with explicit isolated storage; retain stdout/stderr."""
@@ -513,7 +525,14 @@ class Driver:
         _, pins, actions = inspect_graph(workflow)
         for manifest in plugin_manifests(self.plugins, pins, actions):
             staged = stage_plugin(manifest, self.root, self.env)
-            self.cli("plugins", "install", "--path", str(staged))
+            args = ("plugins", "install", "--path", str(staged))
+            if self.signing is not None:
+                args += (
+                    "--trusted-execution",
+                    "--signature",
+                    str(self.signing.plugin(staged)),
+                )
+            self.cli(*args)
             meta = yaml.safe_load(staged.read_text())
             installed = self.home / "plugins" / meta["id"] / meta["version"]
             for name in ("plugin.yaml", *meta["package"]["files"]):
@@ -546,8 +565,12 @@ class Driver:
             policy.setdefault("read_allow_paths", []).append(str(tools))
         path = self.source / (name + ".yaml")
         path.write_text(yaml.safe_dump(flow, sort_keys=False))
-        self.cli("workflows", "check", "--path", str(path))
-        self.cli("workflows", "install", "--path", str(path), "--approve")
+        if self.signing is None:
+            self.cli("workflows", "check", "--path", str(path))
+            self.cli("workflows", "install", "--path", str(path), "--approve")
+        else:
+            package = self.signing.workflow(path, flow["version"])
+            self.cli("workflows", "install", "--package", str(package), "--approve")
         return f"{name}@{flow['version']}"
 
     def explanation(self, workflow: Path) -> None:
@@ -569,14 +592,38 @@ class Driver:
         """Require live readiness before creating an installed fixture run."""
         path = self.root / (name + "-bindings.json")
         path.write_text(json.dumps(inputs))
+        trust = ()
+        if self.signing is not None:
+            self.cli(
+                "workflows",
+                "authorize",
+                reference,
+                "--inputs-file",
+                str(path),
+                "--approve",
+            )
+            trust = ("--trusted-execution",)
         checked = json.loads(
             self.cli(
-                "workflows", "check", reference, "--inputs-file", str(path), "--live"
+                "workflows",
+                "check",
+                reference,
+                "--inputs-file",
+                str(path),
+                "--live",
+                *trust,
             ).stdout
         )
         require(checked["status"] == "ready", "installed readiness is incomplete")
         self.cli(
-            "workflows", "run", reference, "--run-ref", name, "--inputs-file", str(path)
+            "workflows",
+            "run",
+            reference,
+            "--run-ref",
+            name,
+            "--inputs-file",
+            str(path),
+            *trust,
         )
         self.runs.append(name)
         return self.wait(name)
@@ -1037,21 +1084,30 @@ def main(argv: list[str] | None = None) -> int:
         "--example", action="append", choices=sorted(INVENTORY), default=[]
     )
     parser.add_argument("--list", action="store_true")
-    parser.add_argument(
+    focused = parser.add_mutually_exclusive_group()
+    focused.add_argument(
         "--retry-only",
         action="store_true",
         help="Run only the Cursor verification retry PR check",
     )
+    focused.add_argument(
+        "--signoff-only",
+        action="store_true",
+        help="Run only the standalone and governed delivery sign-off scenarios",
+    )
     args = parser.parse_args(argv)
     if args.retry_only and args.example != ["cursor_ticket_delivery"]:
         parser.error("--retry-only requires --example cursor_ticket_delivery")
+    delivery_examples = ("cursor_ticket_delivery", "hotfix_ticket_delivery")
+    if args.signoff_only and set(args.example) - set(delivery_examples):
+        parser.error("--signoff-only only supports the two ticket delivery examples")
     try:
         require(
             not os.environ.get("PYTHONOPTIMIZE") and __debug__,
             "assertions must be enabled",
         )
         binary = executable(args.transist, "transist")
-        executable(args.admin_bin, "transist-admin")
+        admin = executable(args.admin_bin, "transist-admin")
         require(
             args.plugins_dir.is_absolute() and args.plugins_dir.is_dir(),
             "plugins-dir is missing",
@@ -1065,9 +1121,11 @@ def main(argv: list[str] | None = None) -> int:
             for name, description in INVENTORY.items():
                 print(f"{name}: {description or 'UNAVAILABLE (selection fails)'}")
             return 0
-        selected = select(args.example)
+        selected = select(
+            args.example or (list(delivery_examples) if args.signoff_only else [])
+        )
         for name in selected:
-            if name in {"cursor_ticket_delivery", "hotfix_ticket_delivery"}:
+            if name in delivery_examples:
                 from installed_delivery import run
 
                 if args.retry_only:
@@ -1078,13 +1136,30 @@ def main(argv: list[str] | None = None) -> int:
                         name,
                         scenarios=("verification-retry-after-approval",),
                     )
+                elif args.signoff_only:
+                    from delivery_signoff import STANDALONE
+
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        scenarios=(STANDALONE,),
+                    )
+                    run(binary, args.plugins_dir, base.resolve(), name, admin=admin)
                 else:
-                    run(binary, args.plugins_dir, base.resolve(), name)
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        signoff_admin=admin,
+                    )
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
                     binary, args.plugins_dir, base.resolve()
                 )
-        if not args.example:
+        if not args.example and not args.signoff_only:
             from check_authoring_fixtures import run_all
 
             run_all(binary, args.plugins_dir, base.resolve())

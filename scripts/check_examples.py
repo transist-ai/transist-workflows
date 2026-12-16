@@ -610,12 +610,12 @@ def stage_plugin(manifest_path: Path, scratch: Path, env: dict[str, str]) -> Pat
     return package / "plugin.yaml"
 
 
-def configure_static_home(home: Path) -> None:
-    """Enable process-delivery metadata only in the disposable standalone home."""
+def configure_static_home(home: Path, *, mode: str = "standalone") -> None:
+    """Enable process-delivery metadata only in the disposable validation home."""
     path = home / "config.yaml"
     config = load_yaml(path)
-    if config.get("runtime", {}).get("mode") != "standalone":
-        raise CheckError("disposable home did not initialize in standalone mode")
+    if config.get("runtime", {}).get("mode") != mode:
+        raise CheckError(f"disposable home did not initialize in {mode} mode")
     policy = config.setdefault("policy", {})
     delivery = policy.setdefault("remote_secret_delivery", {})
     delivery["process"] = True

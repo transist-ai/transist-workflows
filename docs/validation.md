@@ -2,9 +2,8 @@
 
 ## Acceptance status
 
-**Pending CI cutover:** The checked-in CI download still points to `v0.1.1`.
-The new runners require `0.2.0`. Cut CI over only after the public archive and
-its signatures are available and verified.
+**CI runtime:** The macOS jobs download the published Transist `v0.2.0`
+archive and verify its pinned checksum and signature before extraction.
 
 ### Previous Cursor PR gate (`0.1.4`)
 

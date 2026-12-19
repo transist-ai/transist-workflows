@@ -107,10 +107,10 @@ jobs:
           if ! command -v minisign >/dev/null; then
             brew install minisign
           fi
-          archive=transist-v0.1.1-aarch64-apple-darwin.tar.gz
-          release=https://github.com/transist-ai/transist/releases/download/v0.1.1
+          archive=transist-v0.2.0-aarch64-apple-darwin.tar.gz
+          release=https://github.com/transist-ai/transist/releases/download/v0.2.0
           checked_download "$release/$archive" "$archive" \
-            528426e3d2d549f93931fdfa6fec2b8309d5e39acaf29b7a6dfa4ae7d14d34c3
+            68e34613f4da4e58c1c371db5473ac2a00d96b5ac7b2d51c68f86352f373b2e7
           download "$release/$archive.minisig" "$archive.minisig"
           minisign -Vm "$archive" -P RWRWKx9WrAYrIHlPpT1eTyTodKHmYcLdXqanG4RFeYWFA8cBu39siM9h
           tar -xzf "$archive"

@@ -8,7 +8,7 @@ Version output alone is not provenance.
 | Component | Release | Exact commit |
 | --- | --- | --- |
 | [Runtime candidate](https://github.com/transist-ai/transist/commit/c38db26a72b3451e7069c86752ad2e7028fe7d72) | `v0.2.0` | `c38db26a72b3451e7069c86752ad2e7028fe7d72` |
-| [Plugin checkout used for candidate validation](https://github.com/transist-ai/transist-plugins/commit/9553f00f51f4fdd4e3b94981acd06c159d27984b) | Historical validation baseline | `9553f00f51f4fdd4e3b94981acd06c159d27984b` |
+| [Plugin catalog](https://github.com/transist-ai/transist-plugins/releases/tag/v0.2.0) | `v0.2.0` | `f9b546872818109e4b6266d77c7bb3bf09095bc2` |
 
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer
@@ -35,9 +35,8 @@ The following pins describe the current checked-in examples, not future releases
 | `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli`, `github.cli`, `jira.rest`, `openspec`, `shell` at `0.1.0` |
 | `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli` at `0.1.1`; `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
 
-The historical validation checkout does not provide `freehand.cli@0.1.1` or
-`opencode.cli@0.1.1`. Use the exact newer packages for the workflows that pin
-them; the historical checks do not validate those packages.
+All declared plugin pins match the published `v0.2.0` catalog. The catalog
+release is source-only; governed installation still requires signed packages.
 
 The canary's `openai.compatible` defaults to `https://openrouter.ai/api/v1`
 and also allows `https://api.openai.com/v1`. Set `OPENAI_COMPATIBLE_API_KEY`

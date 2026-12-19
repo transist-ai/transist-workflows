@@ -8,7 +8,7 @@ Version output alone is not provenance.
 | Component | Release | Exact commit |
 | --- | --- | --- |
 | [Runtime candidate](https://github.com/transist-ai/transist/commit/c38db26a72b3451e7069c86752ad2e7028fe7d72) | `v0.2.0` | `c38db26a72b3451e7069c86752ad2e7028fe7d72` |
-| [Plugin checkout](https://github.com/transist-ai/transist-plugins/commit/9553f00f51f4fdd4e3b94981acd06c159d27984b) | Exact workflow pins | `9553f00f51f4fdd4e3b94981acd06c159d27984b` |
+| [Plugin checkout used for candidate validation](https://github.com/transist-ai/transist-plugins/commit/9553f00f51f4fdd4e3b94981acd06c159d27984b) | Historical validation baseline | `9553f00f51f4fdd4e3b94981acd06c159d27984b` |
 
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer
@@ -31,12 +31,13 @@ The following pins describe the current checked-in examples, not future releases
 | Example | Exact plugin pins |
 | --- | --- |
 | `edge_fault_advisory` | `shell` at `0.1.0`; `openai.compatible` at `0.1.1` |
-| `ai_agent_plugins_canary` | `anthropic`, `openai.compatible` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `freehand.cli`, `github.copilot.cli`, `opencode.cli` at `0.1.0` |
+| `ai_agent_plugins_canary` | `anthropic`, `freehand.cli`, `openai.compatible`, `opencode.cli` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `github.copilot.cli` at `0.1.0` |
 | `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli`, `github.cli`, `jira.rest`, `openspec`, `shell` at `0.1.0` |
-| `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli`, `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
+| `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli` at `0.1.1`; `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
 
-The historical `0.1.0` catalog release does not provide `git.cli@0.2.0` or
-`freehand.cli@0.1.0`. The selected checkout provides both.
+The historical validation checkout does not provide `freehand.cli@0.1.1` or
+`opencode.cli@0.1.1`. Use the exact newer packages for the workflows that pin
+them; the historical checks do not validate those packages.
 
 The canary's `openai.compatible` defaults to `https://openrouter.ai/api/v1`
 and also allows `https://api.openai.com/v1`. Set `OPENAI_COMPATIBLE_API_KEY`

@@ -8,7 +8,7 @@ through remediation, retry and PR review before an explicitly governed merge.”
 
 ## Deterministic explanation and expected result
 
-`cursor_ticket_delivery@0.1.5` fetches Jira/attachments, prepares and reviews an
+`cursor_ticket_delivery@0.1.6` fetches Jira/attachments, prepares and reviews an
 OpenSpec plan, implements and reviews changes, verifies alignment, remediates
 failed validation within bounds, and delivers a draft PR. Dedicated Git/GitHub
 actions own staging, commits, push, replies, awareness comments and squash merge.

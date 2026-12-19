@@ -1,6 +1,6 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.5
+version: 0.1.6
 plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}

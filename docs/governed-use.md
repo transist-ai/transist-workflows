@@ -140,12 +140,12 @@ In the runtime home, grant the reviewer access to the exact installed version:
 
 ```sh
 "$TRANSIST_BIN" approvers register reviewer --display "Release reviewer" --public-key reviewer.pub
-"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.5 \
+"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.6 \
   --gate merge-approval --all-decisions
 "$TRANSIST_BIN" runs gate request RUN_ID merge-approval --output request.json
 ```
 
-For Hotfix, use `hotfix_ticket_delivery@0.2.1`. Transfer the exact reviewed
+For Hotfix, use `hotfix_ticket_delivery@0.2.3`. Transfer the exact reviewed
 documents and `request.json` to the signing machine. Verify the documents against
 the request and use the digest shown by the trusted runtime console:
 

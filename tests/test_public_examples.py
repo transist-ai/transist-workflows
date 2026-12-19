@@ -43,11 +43,12 @@ class PublicExamplesTests(unittest.TestCase):
         """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.2.0")
+        self.assertEqual(document["version"], "0.2.2")
         self.assertEqual(document["plugins"]["anthropic"], "0.1.1")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["cursor.cli"], "0.1.0")
-        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.0")
+        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.1")
+        self.assertEqual(document["plugins"]["opencode.cli"], "0.1.1")
         self.assertEqual(document["network"]["mode"], "none")
         self.assertEqual(document["workspace"]["access"], "read_only")
         prompt = (example / "prompt.md").read_text().strip()
@@ -200,7 +201,7 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            expected = "0.1.5" if name == "cursor_ticket_delivery" else "0.2.1"
+            expected = "0.1.6" if name == "cursor_ticket_delivery" else "0.2.3"
             self.assertEqual(root["version"], expected)
             self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
             marker = root["inputs"]["comment_marker"]

@@ -7,7 +7,7 @@ revisions, then use explicit Git/GitHub steps to commit, push, review and merge.
 
 ## Deterministic explanation and expected result
 
-`hotfix_ticket_delivery@0.2.1` fetches the issue and an attachment tree, optionally
+`hotfix_ticket_delivery@0.2.3` fetches the issue and an attachment tree, optionally
 drafts an advisory plan with Freehand, implements
 the fix with Copilot, waits at implementation review, commits/pushes, drafts an
 ordinary PR, and runs bounded PR review/remediation before squash merge and Jira
@@ -43,7 +43,7 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 ## Prerequisites and authority
 
 - Transist `0.2.0` with typed `run.id` metadata. Install the exact plugin
-  pins in `workflow.yaml`, including `freehand.cli@0.1.0`.
+  pins in `workflow.yaml`, including `freehand.cli@0.1.1`.
 - Real selected `git.cli`, `github.cli`, `github.copilot.cli`, `jira.rest` and
   `shell` packages. The GitHub package must include publication reconciliation;
   gate-aware contracts must accept the runtime's exact reviewed decision shape.

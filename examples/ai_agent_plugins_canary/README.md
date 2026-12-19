@@ -33,7 +33,7 @@ does not scan source or create delivery working-file guards. Validate the
 completed plugin schemas separately before treating authored graph checks as
 installed-schema compatibility.
 
-`ai_agent_plugins_canary@0.2.0` runs seven steps in order:
+`ai_agent_plugins_canary@0.2.2` runs seven steps in order:
 Copilot → OpenCode → Ollama → Cursor → Anthropic → OpenAI-compatible → Freehand.
 Each is asked to return
 `AI agent plugin canary: OK.` One action failure stops the workflow; later
@@ -48,12 +48,12 @@ A successful run alone does not prove the requested exact text was returned.
 | Plugin | Pin | Execution prerequisites |
 | --- | --- | --- |
 | `github.copilot.cli` | `0.1.0` | Python, `gh`, `copilot`, the wrapper's `gh copilot` command surface, GitHub/Copilot authentication |
-| `opencode.cli` | `0.1.0` | Python, OpenCode CLI, OpenRouter account/model access |
+| `opencode.cli` | `0.1.1` | Python, OpenCode CLI, OpenRouter account/model access |
 | `ollama.cli` | `0.1.2` | Its compiled Go adapter, Ollama CLI/server, an already-pulled local model |
 | `cursor.cli` | `0.1.0` | Python, Cursor Agent CLI and existing login/model access |
 | `anthropic` | `0.1.1` | Python, Anthropic Console API key, API billing and native model access |
 | `openai.compatible` | `0.1.1` | Python, OpenRouter or OpenAI API account, model access and matching API key |
-| `freehand.cli` | `0.1.0` | Python, Bash, Microsoft Freehand (`freehand-ai==0.1.3`), and an OpenAI Responses API key and model |
+| `freehand.cli` | `0.1.1` | Python, Bash, Microsoft Freehand (`freehand-ai==0.1.3`), and an OpenAI Responses API key and model |
 
 Obtain exact packages from the [public plugin repository](https://github.com/transist-ai/transist-plugins).
 Manifests live under `plugins/<id>/plugin.yaml`. For actual installation, build
@@ -164,10 +164,10 @@ Review and enable process secret delivery only in that evaluation home. Check
 installed readiness with the intended inputs before deciding to execute:
 
 ```sh
-"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.2.0 --live \
+"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.2.2 --live \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 # After successful readiness and explicit review of all provider effects:
-"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.2.0 \
+"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.2.2 \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 ```
 
@@ -185,7 +185,7 @@ the plugin underneath an existing pinned run; validate and deliver an immutable
 new release or use an isolated evaluation home. Completion budgets can include
 reasoning tokens, so a 64-token budget does not guarantee visible answer text.
 
-The `0.2.0` canary adds `freehand.cli@0.1.0`, `freehand_model`, and the
+The `0.2.0` canary added `freehand.cli`, `freehand_model`, and the
 `FREEHAND_API_KEY` secret reference. Earlier installed canaries keep their pins
 and inputs. Release validation needs a plugin checkout that includes Freehand and
 the `freehand` executable on `PATH` for source checks; update the release CI

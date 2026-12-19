@@ -1,7 +1,7 @@
 schema: transist.flow.v1
 id: hotfix_ticket_delivery
-version: 0.2.1
-plugins: {freehand.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.1.0, shell: 0.1.0}
+version: 0.2.3
+plugins: {freehand.cli: 0.1.1, git.cli: 0.2.0, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.1.0, shell: 0.1.0}
 modules:
   implementation: {path: modules/implementation.module.yaml}
   pr_review: {path: modules/pr_review.module.yaml}

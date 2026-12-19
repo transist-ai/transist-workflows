@@ -43,11 +43,12 @@ class PublicExamplesTests(unittest.TestCase):
         """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.2.0")
+        self.assertEqual(document["version"], "0.2.2")
         self.assertEqual(document["plugins"]["anthropic"], "0.1.1")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["cursor.cli"], "0.1.0")
-        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.0")
+        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.1")
+        self.assertEqual(document["plugins"]["opencode.cli"], "0.1.1")
         self.assertEqual(document["network"]["mode"], "none")
         self.assertEqual(document["workspace"]["access"], "read_only")
         prompt = (example / "prompt.md").read_text().strip()
@@ -200,7 +201,7 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            expected = "0.1.4" if name == "cursor_ticket_delivery" else "0.2.0"
+            expected = "0.1.6" if name == "cursor_ticket_delivery" else "0.2.3"
             self.assertEqual(root["version"], expected)
             self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
             marker = root["inputs"]["comment_marker"]
@@ -436,6 +437,72 @@ class PublicExamplesTests(unittest.TestCase):
             {"$document": "tst_comments", "access": "read"},
             steps[model_step]["with"]["context_files"],
         )
+
+    def test_delivery_merge_requires_the_root_signoff(self) -> None:
+        """Only merge uses sign-off; nested reviews still accept feedback."""
+        for example, manual_gates, extra_documents in (
+            (
+                "cursor_ticket_delivery",
+                {"plan-review", "review-exit-after-failed-validation"},
+                ["validation_report"],
+            ),
+            ("hotfix_ticket_delivery", set(), []),
+        ):
+            with self.subTest(example=example):
+                owner = ROOT / "examples" / example
+                steps = checker.load_yaml(owner / "workflow.yaml")["steps"]
+                signoff = {
+                    "id": "approve_merge",
+                    "control": "control.gate.signoff",
+                    "with": {
+                        "gate_id": "merge-approval",
+                        "review_documents": [
+                            "pr",
+                            "pr_approvals",
+                            "pr_mergeability",
+                            *extra_documents,
+                        ],
+                    },
+                }
+                self.assertEqual(
+                    [s for s in steps if s.get("control") == "control.gate.signoff"],
+                    [signoff],
+                )
+                self.assertEqual(
+                    [s["id"] for s in steps[-5:]],
+                    [
+                        "pr_review_loop",
+                        "approve_merge",
+                        "merge_pull_request",
+                        "set_jira_done",
+                        "finish",
+                    ],
+                )
+                self.assertEqual(steps[-3]["uses"], "process:github.cli/pr_merge")
+                self.assertEqual(
+                    steps[-3]["with"],
+                    {
+                        "output_mode": "compact",
+                        "method": "squash",
+                        "delete_remote_branch": True,
+                        "output_file": {"$document": "pr", "access": "write"},
+                    },
+                )
+                nested_gates = {
+                    s["with"]["gate_id"]: s["control"]
+                    for module in (owner / "modules").glob("*.module.yaml")
+                    for s in checker.load_yaml(module)["steps"]
+                    if s.get("control")
+                    in {"control.gate.manual", "control.gate.signoff"}
+                }
+                self.assertEqual(
+                    nested_gates,
+                    dict.fromkeys(
+                        manual_gates
+                        | {"implementation-review", "review-cycle-decision"},
+                        "control.gate.manual",
+                    ),
+                )
 
     def test_delivery_pr_cleanup_requires_successful_delivery(self) -> None:
         """Failure cleanup never reads PR data that early failures cannot publish."""

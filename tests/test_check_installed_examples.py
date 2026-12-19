@@ -432,16 +432,17 @@ class InstalledCheckerTests(unittest.TestCase):
         """Both probes reject old, malformed, extra and unsuccessful output."""
         for identity in ("transist", "transist-admin"):
             for version, code, accepted in (
-                ("0.1.1", 0, True),
+                ("0.2.0", 0, True),
+                ("0.1.1", 0, False),
                 ("0.1.0", 0, False),
                 ("0.12.0", 0, False),
                 ("0.1.0-extra", 0, False),
                 ("0.1.0\nextra", 0, False),
                 ("invalid", 0, False),
                 ("0.1.0", 1, False),
-                ("0.1.1-extra", 0, False),
-                ("0.1.1\nextra", 0, False),
-                ("0.1.1", 1, False),
+                ("0.2.0-extra", 0, False),
+                ("0.2.0\nextra", 0, False),
+                ("0.2.0", 1, False),
             ):
                 with self.subTest(identity=identity, version=version, code=code):
                     result = Mock(
@@ -703,6 +704,27 @@ class InstalledCheckerTests(unittest.TestCase):
                     [call.args[-1] for call in delivery.call_args_list],
                     ["cursor_ticket_delivery", "hotfix_ticket_delivery"],
                 )
+                self.assertTrue(
+                    all(
+                        call.kwargs == {"signoff_admin": Path("/bin/sh")}
+                        for call in delivery.call_args_list
+                    )
+                )
+                delivery.reset_mock()
+                self.assertEqual(
+                    checker.main(
+                        args + ["--signoff-only", "--example", "hotfix_ticket_delivery"]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    [call.kwargs for call in delivery.call_args_list],
+                    [
+                        {"scenarios": ("signoff-standalone",)},
+                        {"admin": Path("/bin/sh")},
+                    ],
+                )
+                authoring.assert_called_once()
                 delivery.side_effect = checker.CheckError("required fixture failed")
                 self.assertEqual(
                     checker.main(args + ["--example", "cursor_ticket_delivery"]), 1
@@ -720,6 +742,7 @@ class InstalledCheckerTests(unittest.TestCase):
             driver.source = root / "source"
             driver.source.mkdir()
             driver.cli = Mock()
+            driver.signing = None
             original = {
                 "id": "authored",
                 "version": "0.2.3",

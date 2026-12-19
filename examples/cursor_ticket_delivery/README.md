@@ -8,7 +8,7 @@ through remediation, retry and PR review before an explicitly governed merge.”
 
 ## Deterministic explanation and expected result
 
-`cursor_ticket_delivery@0.1.4` fetches Jira/attachments, prepares and reviews an
+`cursor_ticket_delivery@0.1.6` fetches Jira/attachments, prepares and reviews an
 OpenSpec plan, implements and reviews changes, verifies alignment, remediates
 failed validation within bounds, and delivers a draft PR. Dedicated Git/GitHub
 actions own staging, commits, push, replies, awareness comments and squash merge.
@@ -82,7 +82,7 @@ changes the candidate and blocks commit. The deployment must authorize its exact
 Docker endpoint, configuration, and registry access without bypassing the sandbox.
 The public example grants none of these resources.
 
-- Use public Transist `0.1.1` with the typed `run.id` metadata field.
+- Use Transist `0.2.0` with the typed `run.id` metadata field.
   Workflow and module releases are versioned independently; format identifiers remain `v1`.
 - Install exact real `cursor.cli`, `git.cli`, `github.cli`, `jira.rest`, `openspec`
   and `shell` packages into a fresh home. Gate-aware contracts must accept the
@@ -109,7 +109,11 @@ Then follow [governed use](../../docs/governed-use.md) for administrative packag
 installation, readiness and exact authorization. Declarations request authority;
 policy grants it. Installation creates no run. Fix non-policy prerequisites before
 authorization. After readiness passes, obtain execution approval separately before
-`workflows run`. Real manual gates require an explicit actor and reason.
+`workflows run`. Manual feedback uses the current review request ID; Request
+changes requires a comment. After the PR review loop, `merge-approval` presents
+the PR, approval checks, mergeability and validation report. Governed mode
+requires a signed decision before merging. Standalone records a skip and
+continues. See [signed merge approval](../../docs/governed-use.md#signed-merge-approval).
 
 ## Managed storage and lexical reviews
 

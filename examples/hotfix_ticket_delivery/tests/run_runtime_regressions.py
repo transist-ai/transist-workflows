@@ -348,12 +348,19 @@ class Fixture:
 
     def decide(self, decision: str) -> dict[str, Any]:
         """Record a synthetic fixture-only decision using the public root CLI."""
+        from check_installed_examples import feedback_request_id
+
+        request = self.gate()
         self.cli(
             "runs",
             "gate",
             decision,
             "regression",
             "implementation-review",
+            "--review-request-id",
+            feedback_request_id(
+                self.cli("runs", "gate", "review-request", "regression"), request
+            ),
             "--actor",
             "synthetic-regression",
             "--reason",

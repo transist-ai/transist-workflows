@@ -1,7 +1,7 @@
-Workflow: ai_agent_plugins_canary@0.2.0
-Definition: c8245607fe341cbbef2b9b6bd179bbfd28ba89e8ab0d0447f5c8aa121fedef5f
+Workflow: ai_agent_plugins_canary@0.2.2
+Definition: bbe15008fc151fbae50fe176f6b6bab0d9bdec2f69948dc653d7040c7a1dda6c
 Static explanation; authority requested, not granted; external behavior opaque.
-Pins: anthropic@0.1.1 (resolved), cursor.cli@0.1.0 (resolved), freehand.cli@0.1.0 (resolved), github.copilot.cli@0.1.0 (resolved), ollama.cli@0.1.2 (resolved), openai.compatible@0.1.1 (resolved), opencode.cli@0.1.0 (resolved)
+Pins: anthropic@0.1.1 (resolved), cursor.cli@0.1.0 (resolved), freehand.cli@0.1.1 (resolved), github.copilot.cli@0.1.0 (resolved), ollama.cli@0.1.2 (resolved), openai.compatible@0.1.1 (resolved), opencode.cli@0.1.1 (resolved)
 Inputs: anthropic_model=missing, anthropic_timeout_ms=default, cursor_model=missing, cursor_timeout_ms=default, freehand_model=missing, freehand_timeout_ms=default, github_copilot_model=missing, github_copilot_timeout_ms=default, ignore_paths=default, ollama_model=missing, ollama_timeout_ms=default, openai_compatible_base_url=default, openai_compatible_model=missing, openai_compatible_timeout_ms=default, opencode_model=missing, opencode_timeout_ms=default, repo_path=missing
 Workspace: {"access":"read_only","path":"{{inputs.repo_path}}"}
 Root network: {"max_redirects":0,"mode":"none","tls_required":false}

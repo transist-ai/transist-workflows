@@ -2,7 +2,12 @@
 
 ## Acceptance status
 
-**Current Cursor PR gate (0.1.4):** run static checks, verification-routing
+**CI runtime:** The macOS jobs download the published Transist `v0.2.0`
+archive and verify its pinned checksum and signature before extraction.
+
+### Previous Cursor PR gate (`0.1.4`)
+
+Run static checks, verification-routing
 units and one installed `verification-retry-after-approval` scenario. It must
 preserve the approved candidate and document revisions, perform one implementation
 review, and spend no remediation attempt before successful verification and commit.
@@ -53,12 +58,13 @@ The fast Ubuntu CI job runs `scripts/check_static.py` on pull requests and pushe
 to `main`. On a PR, **Cursor verification retry** checks routing and runs the
 installed checker with `--example cursor_ticket_delivery --retry-only` on ARM64
 macOS. To run the full export gate, manually dispatch **Workflow checks** on the
-release candidate ref. The release job makes Ollama and OpenCode available on
-`PATH` for the canary's plugin installation checks. Neither provider is invoked.
+release candidate ref. The release job makes Ollama, OpenCode, and Freehand
+available on `PATH` for plugin installation checks. Source validation does not
+invoke providers.
 Both modes use pinned Transist and plugin revisions, synthetic peers and
 disposable homes. Teardown receipts are retained for three days.
 
-## Complete maintainer gate (installed portions deferred)
+## Complete v0.2.0 maintainer gate
 
 Use isolated Python 3.11 with `PYTHONPATH=''` and `PYTHONNOUSERSITE=1`. Install
 `requirements-dev.txt`; static binaries are ShellCheck 0.11.0, actionlint 1.7.12
@@ -70,7 +76,7 @@ system `/tmp`. On Linux use a dedicated native VM with root-owned exact source
 copies for privileged namespace controllers; run ordinary units unprivileged.
 
 Set `PEER_HELPER_SHA256` to the verified pinned plugin helper digest:
-`fe7d6bc6279c07f080187b863f73906d2a20362894d1ff2e73d1d48546e81c52`.
+`b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44`.
 From the exact exported repository run each command, capturing its exit separately:
 
 ```sh
@@ -93,7 +99,8 @@ gitleaks dir --redact --no-banner "$EXPORT"
 ```
 
 The unfiltered installed runner must complete four examples **and** three authoring
-fixtures; inspect both results. Require all registered scenarios, zero required
+fixtures, including governed and standalone merge scenarios for both delivery
+workflows. Require all registered scenarios, zero required
 skips, deterministic explanation comparisons and resource teardown. Restore normal
 SIGINT handling before launching background children. Keep full evidence outside
 public inventory. Fix source failures, regenerate the candidate, and repeat the
@@ -103,7 +110,7 @@ Source success is not live readiness or execution consent. Real ticket delivery
 can mutate repositories, push, merge and affect service data; it needs separate
 explicit authorization and operational prerequisites.
 
-## Observed runtime 0.1.1 gate
+## Historical runtime 0.1.1 gate
 
 Two complete serial attempts on each native platform retained separate command
 exits against the same 125-file export. Both final attempts passed nine of ten
@@ -186,4 +193,4 @@ This does not prove live provider installation or availability.
 At that earlier checkpoint, unfiltered installed coverage, complete teardown,
 final documented-export and committed-snapshot acceptance were incomplete. The
 runtime/plugin dependencies were not modified and no test was weakened or omitted.
-Current runtime 0.1.1 results and the remaining blockers are recorded above.
+Historical runtime `0.1.1` results do not validate the `0.2.0` adoption.

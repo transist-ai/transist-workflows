@@ -1,14 +1,14 @@
 # Public compatibility baseline
 
-Use the published **Transist 0.1.1** runtime and matching admin binary, and exact
-plugin releases matching each workflow's pins. Verify downloaded archives with the
-release's checksums and Minisign procedure before selecting explicit executables.
+Use **Transist `0.2.0`** and the matching admin binary, with the exact plugin
+releases each workflow declares. Verify downloaded archives with the release's
+checksums and Minisign procedure before selecting explicit executables.
 Version output alone is not provenance.
 
 | Component | Release | Exact commit |
 | --- | --- | --- |
-| [Runtime](https://github.com/transist-ai/transist/releases/tag/v0.1.1) | `v0.1.1` | `da0d54b02eadb1cae323bd8fdf27864c73a43a3c` |
-| [Plugins](https://github.com/transist-ai/transist-plugins/releases/tag/v0.1.0) | `v0.1.0` | `3744f23b2a6f9e87a8847944a1d614668db423e0` |
+| [Runtime candidate](https://github.com/transist-ai/transist/commit/c38db26a72b3451e7069c86752ad2e7028fe7d72) | `v0.2.0` | `c38db26a72b3451e7069c86752ad2e7028fe7d72` |
+| [Plugin catalog](https://github.com/transist-ai/transist-plugins/releases/tag/v0.2.0) | `v0.2.0` | `f9b546872818109e4b6266d77c7bb3bf09095bc2` |
 
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer
@@ -22,25 +22,21 @@ preceding bundle and home for recovery. This repository distributes unsigned
 authored source, not signed bundles. See [scripts/README.md](../scripts/README.md)
 for validation.
 
-Runtime 0.1.1 fixes bounded-loop successor routing for newly compiled recipes.
-Compile new recipes and start new runs in fresh homes to adopt it. Previously
-prepared recipes without routing metadata keep legacy behavior on resume/replay;
-never retrofit persisted recipes or strip routing metadata. Preserve each preceding
-runtime/home pair and reviewed bundle for recovery. Rollback returns to that
-matching pair and does not undo external effects.
+Start `0.2.0` runs in fresh homes with newly reviewed packages. Keep each previous
+runtime binary, home and bundle together for unfinished runs and rollback.
+Rollback does not undo external effects.
 
 The following pins describe the current checked-in examples, not future releases:
 
 | Example | Exact plugin pins |
 | --- | --- |
-| `edge_fault_advisory` | `shell`, `openai.compatible` at `0.1.0` |
-| `ai_agent_plugins_canary` | `anthropic`, `openai.compatible` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `freehand.cli`, `github.copilot.cli`, `opencode.cli` at `0.1.0` |
+| `edge_fault_advisory` | `shell` at `0.1.0`; `openai.compatible` at `0.1.1` |
+| `ai_agent_plugins_canary` | `anthropic`, `freehand.cli`, `openai.compatible`, `opencode.cli` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `github.copilot.cli` at `0.1.0` |
 | `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli`, `github.cli`, `jira.rest`, `openspec`, `shell` at `0.1.0` |
-| `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli`, `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
+| `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli` at `0.1.1`; `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
 
-The `0.1.0` plugin release above does not provide `git.cli@0.2.0`. Delivery
-validation requires the separately updated exact package and new evidence; the
-historical plugin-release receipt does not establish its availability.
+All declared plugin pins match the published `v0.2.0` catalog. The catalog
+release is source-only; governed installation still requires signed packages.
 
 The canary's `openai.compatible` defaults to `https://openrouter.ai/api/v1`
 and also allows `https://api.openai.com/v1`. Set `OPENAI_COMPATIBLE_API_KEY`

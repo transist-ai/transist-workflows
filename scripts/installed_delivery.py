@@ -25,6 +25,7 @@ import socket
 import subprocess
 import struct
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -37,9 +38,19 @@ from check_installed_examples import (
     Driver,
     ROOT,
     TERMINAL,
+    feedback_request_id,
     fixture_python,
     local_network,
     require,
+)
+from delivery_signoff import (
+    GATE,
+    GOVERNED,
+    STANDALONE,
+    STEP,
+    FixtureSigning,
+    assert_merge_effects,
+    exercise_signoff,
 )
 from explanation_snapshot import render
 from source_identity import source_identity
@@ -663,7 +674,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             value = {"owner": {"login": "fixture"}, "name": "fixture"}
         elif args[:2] == ["pr", "view"]:
             ready = (
-                fixture["scenario"] not in {"changes", "legacy"}
+                fixture["scenario"] not in {"changes", "legacy", "signoff-override"}
                 and fixture["recovery"] is None
                 or fixture["agents"].get("review", 0) > 0
             )
@@ -904,20 +915,32 @@ def service(workflow: str) -> Iterator[http.server.ThreadingHTTPServer]:
 class DeliveryDriver(Driver):
     """Retain runner ownership and inspect the actual nested run tree."""
 
-    def __init__(self, *args: object) -> None:
+    def __init__(
+        self,
+        binary: Path,
+        plugins: Path,
+        base: Path,
+        name: str,
+        *,
+        mode: str = "standalone",
+    ) -> None:
         self.pids: set[int] = set()
         self.fixture: dict | None = None
-        super().__init__(*args)
+        super().__init__(binary, plugins, base, name, mode=mode)
 
     def cli(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess:
         """Remember detached runner PIDs, including failed CLI dispatch receipts."""
         result = super().cli(*args, ok=False)
-        try:
-            payload = json.loads(result.stdout)
-        except ValueError:
-            payload = {}
-        if isinstance(payload, dict) and isinstance(payload.get("runner_pid"), int):
-            self.pids.add(payload["runner_pid"])
+        decoder = json.JSONDecoder()
+        remaining = result.stdout.lstrip()
+        while remaining:
+            try:
+                payload, end = decoder.raw_decode(remaining)
+            except ValueError:
+                break
+            if isinstance(payload, dict) and isinstance(payload.get("runner_pid"), int):
+                self.pids.add(payload["runner_pid"])
+            remaining = remaining[end:].lstrip()
         require(not ok or result.returncode == 0, f"delivery CLI failed: {args[:2]}")
         return result
 
@@ -1660,6 +1683,8 @@ def drive(
                 continue
             return state
         driver.settle()
+        if state["steps"].get(STEP, {}).get("status") == "blocked":
+            return exercise_signoff(driver, name, scenario, server.fixture)
         child, request = driver.gate(name)
         gate_id = request["gate_id"]
         if (
@@ -1707,6 +1732,10 @@ def drive(
             decision,
             name,
             gate_id,
+            "--review-request-id",
+            feedback_request_id(
+                driver.cli("runs", "gate", "review-request", name), request
+            ),
             "--actor",
             "fixture-reviewer",
             "--reason",
@@ -1793,6 +1822,8 @@ def _run_scenario(
     inputs: dict,
     scenario: str,
     server: object,
+    *,
+    signoff_case: str | None = None,
 ) -> dict:
     """Recover proved canceled work in fresh source-verified native peer scopes."""
     interruptions = 0
@@ -1877,7 +1908,7 @@ def _run_scenario(
                         )
                 else:
                     driver.cli("runs", server.fixture["recovery"], name)
-                return drive(driver, name, scenario, server, progress)
+                return drive(driver, name, signoff_case or scenario, server, progress)
         except _RecoveryBoundary:
             interruptions += 1
             require(
@@ -2015,18 +2046,38 @@ def run(
     example: str,
     *,
     scenarios: tuple[str, ...] | None = None,
+    admin: Path | None = None,
+    signoff_admin: Path | None = None,
 ) -> None:
     """Install the complete selected payload and execute both real delivery graphs."""
-    driver = DeliveryDriver(binary, plugins, base, example)
+    mode = "standalone" if admin is None else "governed"
+    driver = DeliveryDriver(binary, plugins, base, example, mode=mode)
     original_path = ROOT / "examples" / example / "workflow.yaml"
     original = yaml.safe_load(original_path.read_text())
-    required = required_scenarios(example)
+    required = (*required_scenarios(example), STANDALONE) if admin is None else GOVERNED
     selected = required if scenarios is None else scenarios
     require(
         bool(selected) and set(selected) <= set(required),
         "invalid delivery scenario selection",
     )
+    signing_directory = None
     try:
+        if admin is not None:
+            signing_directory = tempfile.TemporaryDirectory(
+                prefix="fixture-keys-", dir=driver.root
+            )
+            signer = FixtureSigning(admin, Path(signing_directory.name), driver.env)
+            driver.signing = signer
+            driver.cli("trust", "import", str(signer.public("publisher")))
+            driver.cli(
+                "approvers",
+                "register",
+                "fixture-reviewer",
+                "--display",
+                "Fixture reviewer",
+                "--public-key",
+                str(signer.public("reviewer")),
+            )
         with service(example) as server:
             fake = driver.root / "bin"
             fake.mkdir()
@@ -2080,6 +2131,17 @@ def run(
                     "network"
                 ] = {"mode": "none"}
             reference = driver.install_flow(flow, example + "_fixture")
+            if admin is not None:
+                driver.cli(
+                    "approvers",
+                    "grant",
+                    "fixture-reviewer",
+                    "--workflow",
+                    reference,
+                    "--gate",
+                    GATE,
+                    "--all-decisions",
+                )
             managed_references = {}
             if example == "cursor_ticket_delivery" and any(
                 scenario.startswith("verification-")
@@ -2120,11 +2182,19 @@ def run(
             for scenario in selected:
                 target = driver.workspace / scenario
                 workspace(target, example == "cursor_ticket_delivery")
-                delivery_case = (
-                    "validation"
-                    if scenario == "verification-check-remediate"
-                    else scenario
-                )
+                signoff_case = scenario if scenario in (*GOVERNED, STANDALONE) else None
+                if signoff_case:
+                    delivery_case = (
+                        "signoff-override"
+                        if scenario == "signoff-override"
+                        else "success"
+                    )
+                else:
+                    delivery_case = (
+                        "validation"
+                        if scenario == "verification-check-remediate"
+                        else scenario
+                    )
                 server.fixture = fixture_state(example, delivery_case)
                 server.fixture["negative_first_verdict"] = scenario != delivery_case
                 driver.fixture = server.fixture
@@ -2173,8 +2243,52 @@ def run(
                     inputs["comment_marker"] = COMMENT_MARKER
                 name = example + "_" + scenario
                 state = _run_scenario(
-                    driver, scenario_reference, name, inputs, delivery_case, server
+                    driver,
+                    scenario_reference,
+                    name,
+                    inputs,
+                    delivery_case,
+                    server,
+                    signoff_case=signoff_case,
                 )
+                if signoff_case:
+                    if signoff_case == STANDALONE:
+                        require(
+                            state["status"] == "success", "standalone did not continue"
+                        )
+                        step = state["steps"][STEP]["last_result"]["output"]
+                        require(
+                            step.get("gate_mode_skip") == "standalone",
+                            "missing standalone sign-off skip",
+                        )
+                        assert_merge_effects(state, server.fixture, 1)
+                    if signoff_case == "signoff-override":
+                        require(
+                            any(
+                                json.loads(path.read_text())["gate_id"]
+                                == "review-cycle-decision"
+                                for path in (
+                                    driver.home / "runs" / ("run_" + name)
+                                ).rglob("gates/history/*.json")
+                            ),
+                            "sign-off override scenario did not visit manual PR review",
+                        )
+                    require(
+                        not server.fixture["errors"], "fake provider assertions failed"
+                    )
+                    (driver.root / (scenario + "-observations.json")).write_text(
+                        json.dumps(
+                            {
+                                "scenario": scenario,
+                                "status": state["status"],
+                                "signoff": state["steps"][STEP],
+                                "requests": server.fixture["requests"],
+                            },
+                            indent=2,
+                        )
+                    )
+                    print(f"PASS {example} {scenario}: {state['status']}", flush=True)
+                    continue
                 if planning_enabled:
                     require(
                         driver.blob(name, driver.head(name, "hotfix_plan"))
@@ -2509,7 +2623,11 @@ def run(
             )
         raise
     finally:
-        driver.close()
+        try:
+            driver.close()
+        finally:
+            if signing_directory is not None:
+                signing_directory.cleanup()
         if "server" in locals():
             (driver.root / "provider-endpoint.json").write_text(
                 json.dumps(
@@ -2521,3 +2639,5 @@ def run(
                     indent=2,
                 )
             )
+    if signoff_admin is not None:
+        run(binary, plugins, base, example, admin=signoff_admin)

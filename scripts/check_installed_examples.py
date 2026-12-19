@@ -32,6 +32,7 @@ import yaml
 from check_examples import (
     CheckError,
     ROOT,
+    VERSION,
     configure_static_home,
     inspect_graph,
     isolated_environment,
@@ -214,6 +215,21 @@ def require(condition: bool, message: str) -> None:
         raise CheckError(message)
 
 
+def feedback_request_id(
+    result: subprocess.CompletedProcess[str], expected_request: dict
+) -> str:
+    """Bind a fixture decision to the exact document review it inspected."""
+    current = json.loads(result.stdout)
+    review_id = current.get("review_request_id")
+    require(
+        isinstance(review_id, str)
+        and bool(review_id)
+        and current.get("review_request") == expected_request,
+        "current feedback request differs from the inspected document review",
+    )
+    return review_id
+
+
 def _exception_details(error: BaseException) -> dict[str, object]:
     """Extract bounded exception metadata without messages, locals or source text.
 
@@ -310,7 +326,7 @@ def fixture_python() -> Path:
 
 
 def executable(path: Path, identity: str) -> Path:
-    """Require an explicit 0.1.1 binary; version alone is not provenance."""
+    """Require the selected runtime release; version alone is not provenance."""
     require(
         path.is_absolute() and path.is_file() and os.access(path, os.X_OK),
         f"{identity} must be an absolute executable path",
@@ -323,8 +339,8 @@ def executable(path: Path, identity: str) -> Path:
     )
     require(
         result.returncode == 0
-        and result.stdout.strip() == f"{identity} 0.1.1".encode(),
-        f"{identity} must report version 0.1.1",
+        and result.stdout.strip() == f"{identity} {VERSION}".encode(),
+        f"{identity} must report version {VERSION}",
     )
     print(f"BINARY {identity} sha256={hashlib.sha256(path.read_bytes()).hexdigest()}")
     return path.resolve()
@@ -383,7 +399,15 @@ def provider() -> Iterator[http.server.ThreadingHTTPServer]:
 class Driver:
     """Retain one isolated installed home and bounded CLI transcript per fixture."""
 
-    def __init__(self, binary: Path, plugins: Path, base: Path, name: str) -> None:
+    def __init__(
+        self,
+        binary: Path,
+        plugins: Path,
+        base: Path,
+        name: str,
+        *,
+        mode: str = "standalone",
+    ) -> None:
         self.peer_helper = peer_controller(plugins)
         self.root = Path(tempfile.mkdtemp(prefix=name + "-", dir=base)).resolve()
         self.binary = binary
@@ -403,9 +427,13 @@ class Driver:
         self.sequence = 0
         self.transport = None
         self.transport_sequence = 0
+        self.signing = None
         print(f"FIXTURE {name}: {self.root}", flush=True)
-        self.cli("home", "init", "--mode", "standalone")
-        configure_static_home(self.home)
+        self.cli("home", "init", "--mode", mode)
+        if mode == "standalone":
+            configure_static_home(self.home)
+        else:
+            configure_static_home(self.home, mode=mode)
 
     def cli(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess:
         """Run current CLI with explicit isolated storage; retain stdout/stderr."""
@@ -497,7 +525,14 @@ class Driver:
         _, pins, actions = inspect_graph(workflow)
         for manifest in plugin_manifests(self.plugins, pins, actions):
             staged = stage_plugin(manifest, self.root, self.env)
-            self.cli("plugins", "install", "--path", str(staged))
+            args = ("plugins", "install", "--path", str(staged))
+            if self.signing is not None:
+                args += (
+                    "--trusted-execution",
+                    "--signature",
+                    str(self.signing.plugin(staged)),
+                )
+            self.cli(*args)
             meta = yaml.safe_load(staged.read_text())
             installed = self.home / "plugins" / meta["id"] / meta["version"]
             for name in ("plugin.yaml", *meta["package"]["files"]):
@@ -530,8 +565,12 @@ class Driver:
             policy.setdefault("read_allow_paths", []).append(str(tools))
         path = self.source / (name + ".yaml")
         path.write_text(yaml.safe_dump(flow, sort_keys=False))
-        self.cli("workflows", "check", "--path", str(path))
-        self.cli("workflows", "install", "--path", str(path), "--approve")
+        if self.signing is None:
+            self.cli("workflows", "check", "--path", str(path))
+            self.cli("workflows", "install", "--path", str(path), "--approve")
+        else:
+            package = self.signing.workflow(path, flow["version"])
+            self.cli("workflows", "install", "--package", str(package), "--approve")
         return f"{name}@{flow['version']}"
 
     def explanation(self, workflow: Path) -> None:
@@ -553,14 +592,38 @@ class Driver:
         """Require live readiness before creating an installed fixture run."""
         path = self.root / (name + "-bindings.json")
         path.write_text(json.dumps(inputs))
+        trust = ()
+        if self.signing is not None:
+            self.cli(
+                "workflows",
+                "authorize",
+                reference,
+                "--inputs-file",
+                str(path),
+                "--approve",
+            )
+            trust = ("--trusted-execution",)
         checked = json.loads(
             self.cli(
-                "workflows", "check", reference, "--inputs-file", str(path), "--live"
+                "workflows",
+                "check",
+                reference,
+                "--inputs-file",
+                str(path),
+                "--live",
+                *trust,
             ).stdout
         )
         require(checked["status"] == "ready", "installed readiness is incomplete")
         self.cli(
-            "workflows", "run", reference, "--run-ref", name, "--inputs-file", str(path)
+            "workflows",
+            "run",
+            reference,
+            "--run-ref",
+            name,
+            "--inputs-file",
+            str(path),
+            *trust,
         )
         self.runs.append(name)
         return self.wait(name)
@@ -575,14 +638,18 @@ class Driver:
             time.sleep(0.05)
         raise CheckError("installed run did not settle")
 
-    def decide(self, name: str, decision: str) -> dict:
+    def decide(self, name: str, decision: str, request: dict) -> dict:
         """Record a fake-fixture decision and resume through the public CLI."""
         self.cli(
             "runs",
             "gate",
             decision,
             name,
-            "diagnostic-transfer",
+            request["gate_id"],
+            "--review-request-id",
+            feedback_request_id(
+                self.cli("runs", "gate", "review-request", name), request
+            ),
             "--actor",
             "fixture-reviewer",
             "--reason",
@@ -605,16 +672,7 @@ class Driver:
         for name in self.runs:
             state = json.loads(self.cli("runs", "show", name).stdout)
             if state["status"] == "blocked":
-                self.cli(
-                    "runs",
-                    "gate",
-                    "reject",
-                    name,
-                    "--actor",
-                    "fixture-reviewer",
-                    "--reason",
-                    "offline fixture cleanup",
-                )
+                self.decide(name, "reject", review(state))
                 require(self.wait(name)["status"] in TERMINAL, "fixture cleanup failed")
             elif state["status"] not in TERMINAL:
                 self.cli("runs", "cancel", name)
@@ -771,8 +829,25 @@ def edge(binary: Path, plugins: Path, base: Path) -> None:
                     require(
                         len(server.requests) == before, "waiting resume called provider"
                     )
+                if scenario == "approved":
+                    request_id = feedback_request_id(
+                        driver.cli("runs", "gate", "review-request", name), request
+                    )
+                    for decision, arguments in (
+                        ("approve", ()),
+                        ("approve", ("--review-request-id", "stale-request")),
+                        ("request-changes", ("--review-request-id", request_id)),
+                    ):
+                        result = driver.cli(
+                            "runs", "gate", decision, name, *arguments, ok=False
+                        )
+                        require(result.returncode != 0, "invalid feedback was accepted")
+                        require(
+                            review(driver.wait(name)) == request,
+                            "invalid feedback changed the blocked review",
+                        )
                 final = driver.decide(
-                    name, "reject" if scenario == "rejected" else "approve"
+                    name, "reject" if scenario == "rejected" else "approve", request
                 )
                 if scenario in {"rejected", "changed"}:
                     require(
@@ -1009,21 +1084,30 @@ def main(argv: list[str] | None = None) -> int:
         "--example", action="append", choices=sorted(INVENTORY), default=[]
     )
     parser.add_argument("--list", action="store_true")
-    parser.add_argument(
+    focused = parser.add_mutually_exclusive_group()
+    focused.add_argument(
         "--retry-only",
         action="store_true",
         help="Run only the Cursor verification retry PR check",
     )
+    focused.add_argument(
+        "--signoff-only",
+        action="store_true",
+        help="Run only the standalone and governed delivery sign-off scenarios",
+    )
     args = parser.parse_args(argv)
     if args.retry_only and args.example != ["cursor_ticket_delivery"]:
         parser.error("--retry-only requires --example cursor_ticket_delivery")
+    delivery_examples = ("cursor_ticket_delivery", "hotfix_ticket_delivery")
+    if args.signoff_only and set(args.example) - set(delivery_examples):
+        parser.error("--signoff-only only supports the two ticket delivery examples")
     try:
         require(
             not os.environ.get("PYTHONOPTIMIZE") and __debug__,
             "assertions must be enabled",
         )
         binary = executable(args.transist, "transist")
-        executable(args.admin_bin, "transist-admin")
+        admin = executable(args.admin_bin, "transist-admin")
         require(
             args.plugins_dir.is_absolute() and args.plugins_dir.is_dir(),
             "plugins-dir is missing",
@@ -1037,9 +1121,11 @@ def main(argv: list[str] | None = None) -> int:
             for name, description in INVENTORY.items():
                 print(f"{name}: {description or 'UNAVAILABLE (selection fails)'}")
             return 0
-        selected = select(args.example)
+        selected = select(
+            args.example or (list(delivery_examples) if args.signoff_only else [])
+        )
         for name in selected:
-            if name in {"cursor_ticket_delivery", "hotfix_ticket_delivery"}:
+            if name in delivery_examples:
                 from installed_delivery import run
 
                 if args.retry_only:
@@ -1050,13 +1136,30 @@ def main(argv: list[str] | None = None) -> int:
                         name,
                         scenarios=("verification-retry-after-approval",),
                     )
+                elif args.signoff_only:
+                    from delivery_signoff import STANDALONE
+
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        scenarios=(STANDALONE,),
+                    )
+                    run(binary, args.plugins_dir, base.resolve(), name, admin=admin)
                 else:
-                    run(binary, args.plugins_dir, base.resolve(), name)
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        signoff_admin=admin,
+                    )
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
                     binary, args.plugins_dir, base.resolve()
                 )
-        if not args.example:
+        if not args.example and not args.signoff_only:
             from check_authoring_fixtures import run_all
 
             run_all(binary, args.plugins_dir, base.resolve())

@@ -1,9 +1,9 @@
 schema: transist.flow.v1
 id: ai_agent_plugins_canary
-version: 0.2.2
+version: 0.2.3
 plugins:
   anthropic: 0.1.1
-  cursor.cli: 0.1.0
+  cursor.cli: 0.1.1
   freehand.cli: 0.1.1
   github.copilot.cli: 0.1.0
   ollama.cli: 0.1.2

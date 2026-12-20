@@ -6,8 +6,23 @@ import json
 from pathlib import Path
 import sys
 
+MAX_CONTEXT_BYTES = 262144
 
-def project(tree: Path, output: Path) -> None:
+
+def parse_limit(value: str) -> int:
+    """Validate the run input before any Jira calls or document writes."""
+    if (
+        not value.isascii()
+        or not value.isdecimal()
+        or not 1 <= int(value) <= MAX_CONTEXT_BYTES
+    ):
+        raise ValueError(
+            f"jira_attachment_context_max_bytes must be an integer from 1 to {MAX_CONTEXT_BYTES}"
+        )
+    return int(value)
+
+
+def project(tree: Path, output: Path, limit: int) -> None:
     """Preserve exact member bytes as base64; fail before provider on overflow."""
     if not tree.is_absolute() or not output.is_absolute() or not tree.is_dir():
         raise ValueError("absolute staged tree and output required")
@@ -16,19 +31,27 @@ def project(tree: Path, output: Path) -> None:
         if member.is_symlink() or not (member.is_file() or member.is_dir()):
             raise ValueError("nonregular attachment member")
         if member.is_file():
-            if member.stat().st_size > 65536:
-                raise ValueError("attachment context exceeds prompt budget")
+            size = member.stat().st_size
+            if size > limit:
+                raise ValueError(
+                    f"attachment file has {size} raw bytes; jira_attachment_context_max_bytes is {limit}"
+                )
             members[member.relative_to(tree).as_posix()] = base64.b64encode(
                 member.read_bytes()
             ).decode("ascii")
     raw = json.dumps(
         {"encoding": "base64", "members": members}, sort_keys=True
     ).encode()
-    if len(raw) > 65536:
-        raise ValueError("attachment context exceeds prompt budget")
+    if len(raw) > limit:
+        raise ValueError(
+            f"attachment context has {len(raw)} encoded bytes; jira_attachment_context_max_bytes is {limit}"
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(raw)
 
 
 if __name__ == "__main__":
-    project(Path(sys.argv[1]), Path(sys.argv[2]))
+    if sys.argv[1] == "--validate-limit":
+        parse_limit(sys.argv[2])
+    else:
+        project(Path(sys.argv[1]), Path(sys.argv[2]), parse_limit(sys.argv[3]))

@@ -1,7 +1,7 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.6
-plugins: {cursor.cli: 0.1.0, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.0, shell: 0.1.0}
+version: 0.1.7
+plugins: {cursor.cli: 0.1.1, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.1, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
   plan_review: {path: modules/plan_review.module.yaml}
@@ -48,7 +48,7 @@ documents:
   reviewer_context: {kind: file, max_bytes: 65536}
   jira_issue: {kind: file, max_bytes: 1048576}
   attachments: {kind: tree, max_bytes: 10485760, max_files: 100}
-  attachment_context: {kind: file, max_bytes: 65536}
+  attachment_context: {kind: file, max_bytes: 262144}
   tst_comments: {kind: file, max_bytes: 32768, initial: ""}
   plan: {kind: file, max_bytes: 65536, initial: ""}
   approved_plan: {kind: file, max_bytes: 65536}
@@ -117,7 +117,13 @@ inputs:
   attachment_allowed_extensions: {type: array, default: [md, txt, log, json, yaml, yml, csv, pdf]}
   attachment_allowed_mime_prefixes: {type: array, default: ["text/", application/json, application/yaml, application/pdf]}
   attachment_max_bytes: {type: number, default: 10485760}
+  jira_attachment_context_max_bytes: {type: number, default: 131072, description: Maximum encoded Jira attachment context in bytes (integer from 1 to 262144).}
 steps:
+  - id: validate_jira_attachment_context_max_bytes
+    uses: process:shell/exec
+    with:
+      command: python3
+      args: [source://scripts/project_attachments.py, --validate-limit, "{{inputs.jira_attachment_context_max_bytes}}"]
   - id: initialize_reviewer_context
     uses: process:shell/exec
     with:
@@ -153,7 +159,7 @@ steps:
     uses: process:shell/exec
     with:
       command: python3
-      args: [source://scripts/project_attachments.py, {$document: attachments, access: read}, {$document: attachment_context, access: write}]
+      args: [source://scripts/project_attachments.py, {$document: attachments, access: read}, {$document: attachment_context, access: write}, "{{inputs.jira_attachment_context_max_bytes}}"]
   - id: set_jira_in_progress
     uses: process:jira.rest/transition_issue
     with: {output_mode: compact, issue_key: "{{inputs.jira_ticket_id}}", site_url: "{{inputs.jira_site_url}}", status_name: "{{inputs.in_progress_status}}", secret_refs: [JIRA_AUTH_HEADER]}

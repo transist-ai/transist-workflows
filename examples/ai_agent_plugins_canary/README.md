@@ -33,7 +33,7 @@ does not scan source or create delivery working-file guards. Validate the
 completed plugin schemas separately before treating authored graph checks as
 installed-schema compatibility.
 
-`ai_agent_plugins_canary@0.2.2` runs seven steps in order:
+`ai_agent_plugins_canary@0.2.3` runs seven steps in order:
 Copilot → OpenCode → Ollama → Cursor → Anthropic → OpenAI-compatible → Freehand.
 Each is asked to return
 `AI agent plugin canary: OK.` One action failure stops the workflow; later
@@ -164,10 +164,10 @@ Review and enable process secret delivery only in that evaluation home. Check
 installed readiness with the intended inputs before deciding to execute:
 
 ```sh
-"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.2.2 --live \
+"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.2.3 --live \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 # After successful readiness and explicit review of all provider effects:
-"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.2.2 \
+"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.2.3 \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 ```
 
@@ -212,6 +212,6 @@ retains validated, redacted terminal data in
 `transist_process_lifecycle_evidence.json`. Increasing `cursor_timeout_ms` does
 not repair a post-result teardown failure.
 
-The current source uses `cursor.cli@0.1.0`; existing runs retain their pinned
+The current source uses `cursor.cli@0.1.1`; existing runs retain their pinned
 dependencies and do not migrate when a package is changed. Publish and install
 reviewed package bytes before creating a fresh run.

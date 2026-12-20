@@ -8,7 +8,7 @@ through remediation, retry and PR review before an explicitly governed merge.”
 
 ## Deterministic explanation and expected result
 
-`cursor_ticket_delivery@0.1.6` fetches Jira/attachments, prepares and reviews an
+`cursor_ticket_delivery@0.1.7` fetches Jira/attachments, prepares and reviews an
 OpenSpec plan, implements and reviews changes, verifies alignment, remediates
 failed validation within bounds, and delivers a draft PR. Dedicated Git/GitHub
 actions own staging, commits, push, replies, awareness comments and squash merge.
@@ -116,6 +116,13 @@ requires a signed decision before merging. Standalone records a skip and
 continues. See [signed merge approval](../../docs/governed-use.md#signed-merge-approval).
 
 ## Managed storage and lexical reviews
+
+`jira_attachment_context_max_bytes` caps the combined JSON sent to the model
+for Jira attachments. It counts Base64 data, filenames, JSON framing, and the
+download manifest. The default is `131072` (128 KiB); valid values are integers
+from `1` to `262144`. Overflow stops the run before the Jira status changes.
+`attachment_max_bytes` still limits each download separately. Choose a smaller
+excerpt or raise the context limit in the inputs for a fresh run.
 
 Ticket JSON, attachment trees, attachment context, plan/review context, model notes,
 PR drafts/results, validation reports, remediation bookkeeping, reply state and

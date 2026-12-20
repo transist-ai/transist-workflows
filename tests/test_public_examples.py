@@ -43,10 +43,10 @@ class PublicExamplesTests(unittest.TestCase):
         """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.2.2")
+        self.assertEqual(document["version"], "0.2.3")
         self.assertEqual(document["plugins"]["anthropic"], "0.1.1")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
-        self.assertEqual(document["plugins"]["cursor.cli"], "0.1.0")
+        self.assertEqual(document["plugins"]["cursor.cli"], "0.1.1")
         self.assertEqual(document["plugins"]["freehand.cli"], "0.1.1")
         self.assertEqual(document["plugins"]["opencode.cli"], "0.1.1")
         self.assertEqual(document["network"]["mode"], "none")
@@ -170,8 +170,22 @@ class PublicExamplesTests(unittest.TestCase):
                 ):
                     if plugin in agents | {"openspec"}:
                         self.assertEqual(profile["output_mode"], "compact")
-                        self.assertEqual(profile["max_context_file_bytes"], 65536)
-                        self.assertEqual(profile["max_prompt_bytes"], 98304)
+                        reads_attachments = "cursor_ticket_delivery" in path.parts and {
+                            "$document": "attachment_context",
+                            "access": "read",
+                        } in profile.get("context_files", [])
+                        self.assertEqual(
+                            profile["max_context_file_bytes"],
+                            262144 if reads_attachments else 65536,
+                        )
+                        self.assertEqual(
+                            profile["max_prompt_bytes"],
+                            294912 if reads_attachments else 98304,
+                        )
+                        self.assertEqual(
+                            profile.get("prompt_transport"),
+                            "stdin" if reads_attachments else None,
+                        )
                     if plugin in agents:
                         self.assertEqual(profile["history_mode"], "invocation")
                     else:
@@ -201,7 +215,7 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            expected = "0.1.6" if name == "cursor_ticket_delivery" else "0.2.3"
+            expected = "0.1.7" if name == "cursor_ticket_delivery" else "0.2.3"
             self.assertEqual(root["version"], expected)
             self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
             marker = root["inputs"]["comment_marker"]
@@ -249,8 +263,12 @@ class PublicExamplesTests(unittest.TestCase):
                 self.assertEqual(
                     root_steps[action]["with"]["base"], "{{inputs." + base + "}}"
                 )
-            self.assertEqual(root["steps"][0]["id"], "initialize_reviewer_context")
-            self.assertEqual(root["steps"][1]["id"], "check_working_files")
+            first_steps = ["initialize_reviewer_context", "check_working_files"]
+            if name == "cursor_ticket_delivery":
+                first_steps.insert(0, "validate_jira_attachment_context_max_bytes")
+            self.assertEqual(
+                [step["id"] for step in root["steps"][: len(first_steps)]], first_steps
+            )
             scan_calls = 0
             for path in [
                 owner / "workflow.yaml",

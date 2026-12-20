@@ -69,7 +69,7 @@ jobs:
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
       # Exact catalog candidate for Cursor and OpenSpec stdin support.
-      PLUGINS_REV: 097743a2008dadeaf7e60cc2c4db4501177a87b0
+      PLUGINS_REV: 70749f438156d351284507dad293d35b1cf8b89a
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

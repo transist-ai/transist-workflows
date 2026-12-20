@@ -17,7 +17,8 @@ def parse_limit(value: str) -> int:
         or not 1 <= int(value) <= MAX_CONTEXT_BYTES
     ):
         raise ValueError(
-            f"jira_attachment_context_max_bytes must be an integer from 1 to {MAX_CONTEXT_BYTES}"
+            "jira_attachment_context_max_bytes must be an integer "
+            f"from 1 to {MAX_CONTEXT_BYTES}"
         )
     return int(value)
 
@@ -34,7 +35,8 @@ def project(tree: Path, output: Path, limit: int) -> None:
             size = member.stat().st_size
             if size > limit:
                 raise ValueError(
-                    f"attachment file has {size} raw bytes; jira_attachment_context_max_bytes is {limit}"
+                    f"attachment file has {size} raw bytes; "
+                    f"jira_attachment_context_max_bytes is {limit}"
                 )
             members[member.relative_to(tree).as_posix()] = base64.b64encode(
                 member.read_bytes()
@@ -44,7 +46,8 @@ def project(tree: Path, output: Path, limit: int) -> None:
     ).encode()
     if len(raw) > limit:
         raise ValueError(
-            f"attachment context has {len(raw)} encoded bytes; jira_attachment_context_max_bytes is {limit}"
+            f"attachment context has {len(raw)} encoded bytes; "
+            f"jira_attachment_context_max_bytes is {limit}"
         )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(raw)

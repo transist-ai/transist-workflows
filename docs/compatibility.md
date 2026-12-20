@@ -8,7 +8,7 @@ Version output alone is not provenance.
 | Component | Release | Exact commit |
 | --- | --- | --- |
 | [Runtime candidate](https://github.com/transist-ai/transist/commit/c38db26a72b3451e7069c86752ad2e7028fe7d72) | `v0.2.0` | `c38db26a72b3451e7069c86752ad2e7028fe7d72` |
-| [Plugin catalog candidate](https://github.com/transist-ai/transist-plugins/commit/762a61dd42cf4cf2f6e4c0bd7557fc480c2fae09) | Source | `762a61dd42cf4cf2f6e4c0bd7557fc480c2fae09` |
+| [Plugin catalog candidate](https://github.com/transist-ai/transist-plugins/commit/097743a2008dadeaf7e60cc2c4db4501177a87b0) | Source | `097743a2008dadeaf7e60cc2c4db4501177a87b0` |
 
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer

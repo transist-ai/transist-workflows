@@ -2308,7 +2308,7 @@ def run(
                                 and item["path"].endswith("/transitions")
                                 for item in server.fixture["requests"]
                             ),
-                            "attachment overflow did not stop before Jira and model effects",
+                            "attachment overflow reached Jira or model effects",
                         )
                     else:
                         prompts = server.fixture.get("attachment_prompt_bytes", {})

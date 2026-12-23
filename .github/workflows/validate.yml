@@ -63,13 +63,13 @@ jobs:
         run: python3 -B scripts/check_static.py
 
   cursor-acceptance:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Release acceptance' || 'Cursor verification retry' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Full acceptance' || 'Cursor verification retry' }}
     if: github.event_name != 'push'
     runs-on: macos-15
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
-      # Exact catalog candidate for Cursor and OpenSpec stdin support.
-      PLUGINS_REV: 1f2b0a443884bc76cf482c2eed43e6a20bc449b6
+      # Exact merged catalog revision for Cursor and OpenSpec stdin support.
+      PLUGINS_REV: 7fc126b42dc6c0cdeb6b137c72b120395a5a4129
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -172,7 +172,7 @@ jobs:
           command -v ollama
           command -v opencode
           command -v freehand
-      - name: Run release acceptance from a fresh public export
+      - name: Run full acceptance from a fresh public export
         if: github.event_name == 'workflow_dispatch'
         env:
           ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance

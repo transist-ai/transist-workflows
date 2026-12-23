@@ -386,16 +386,15 @@ still requires matching snapshots and identical explanation reports.
 All example test data is fictional. Private authored-copy tests must be run
 separately and never bind operational inputs or read secrets.
 
-### Automatic static checks and publication
+### Automatic checks and full acceptance
 
-`python3 -B scripts/check_static.py` is the sole automatic CI entrypoint. It parses
-source as data and runs only static-analysis tools. No runtime, helper/test
-execution, provider builds or plugin installation is allowed. Actions use verified
-immutable commits; downloaded tool archives have exact checksums. CI requires no
-sibling checkouts or operational credentials.
+The static CI job runs `python3 -B scripts/check_static.py`. It parses source as
+data and runs only static-analysis tools. The separate macOS PR job runs a focused
+Cursor retry. Manual dispatch runs the larger macOS acceptance suite. Actions use
+verified immutable commits; downloaded tool archives have exact checksums.
 
 Use the published dependency tuple in [compatibility](../docs/compatibility.md)
 for local runtime checks. The full command inventory and acceptance status live in
 [validation](../docs/validation.md); archival results do not replace that gate.
-Use [publication](../docs/publication.md) for the deterministic clean export and
-separate exact-candidate approval checkpoint.
+Use [catalog maintenance](../docs/publication.md) for the deterministic clean
+export and exact-commit acceptance evidence.

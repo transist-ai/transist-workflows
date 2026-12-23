@@ -4,8 +4,11 @@ Self-contained example workflows for the [Transist runtime](https://github.com/t
 These are reviewed **authored sources**, not a signed workflow distribution.
 Examples use Apache-2.0; the runtime is a separate MPL-2.0 project.
 
-**Experimental source-only release.** The delivery workflows target Transist
+**Experimental source catalog.** The delivery workflows target Transist
 `0.2.0`. See [validation](docs/validation.md) for the acceptance status.
+Workflows and modules use independent versions. This repository does not publish
+GitHub Releases; use a commit SHA to select an exact source snapshot. See
+[catalog maintenance](docs/publication.md).
 
 ## Examples
 

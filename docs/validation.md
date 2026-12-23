@@ -11,7 +11,7 @@ Run static checks, verification-routing
 units and one installed `verification-retry-after-approval` scenario. It must
 preserve the approved candidate and document revisions, perform one implementation
 review, and spend no remediation attempt before successful verification and commit.
-The larger suite below is a manual release check. Remediation change inventories
+The larger suite below is a manual full acceptance check. Remediation change inventories
 and extra review summaries from the earlier 0.1.5 experiment are deferred.
 
 The historical unfiltered 0.1.5 run did not pass: Darwin teardown could not

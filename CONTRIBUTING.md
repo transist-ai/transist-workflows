@@ -37,13 +37,10 @@ submission is reviewed by maintainers; acceptance is not guaranteed.
 - Match fictional sample inputs to the declared schemas. Document all external
   effects, credential bindings, exact endpoint customization and failure cleanup.
 - Run the unit tests, Python formatting/lint checks, runtime source validator,
-  and publication gate described in [scripts/README.md](scripts/README.md).
-   PR CI runs static checks only; execute tests locally as described in
-   [validation](docs/validation.md). A separate `main-dco` check runs after pushes
-   to `main`. Never inject credentials into CI.
-- Before recreating the repository, copy only the publication gate's explicit
-  passing inclusion list into a new directory, initialize Git there, and rerun
-  the same checks. Preserve the old checkout as the rollback source until review.
+  and snapshot gate described in [scripts/README.md](scripts/README.md).
+  PR CI runs static checks and a focused Cursor retry. Run other tests as described
+  in [validation](docs/validation.md). A separate `main-dco` check runs after
+  pushes to `main`. Never inject credentials into CI.
 - Changes to runtime or CLI behavior belong in the separate
   [Transist source repository](https://github.com/transist-ai/transist) and
   follow its curated contribution policy.

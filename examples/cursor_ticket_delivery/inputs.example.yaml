@@ -5,6 +5,7 @@ jira_ticket_id: PROJ-123
 jira_site_url: https://example.atlassian.net
 trunk_branch: main
 verification_profile: "off"
+jira_attachment_context_max_bytes: 131072
 plan_model: gpt-5.6-sol-high
 implementation_model: gpt-5.6-sol-medium
 review_model: gpt-5.6-sol-medium

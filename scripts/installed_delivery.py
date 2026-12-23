@@ -56,6 +56,11 @@ from explanation_snapshot import render
 from source_identity import source_identity
 
 ATTACHMENT = b"exact attachment caf\xc3\xa9\r\n"
+ATTACHMENT_CONTEXT_SCENARIOS = (
+    "attachment-context-default",
+    "attachment-context-overflow",
+    "attachment-context-override",
+)
 REQUEST = "  Preserve this pre-gate request.\nExact caf\u00e9 scope.  "
 REPLY = "The requested boundary is retained; this is a synthetic clarification."
 URL = "https://github.com/fixture/fixture/pull/7"
@@ -118,6 +123,7 @@ def required_scenarios(example: str) -> tuple[str, ...]:
     common = ("reject", "validation", "success", "changes", "retry", "resume")
     return common + (
         (
+            *ATTACHMENT_CONTEXT_SCENARIOS,
             "retry_review_thread",
             "resume_review_thread",
             "legacy",
@@ -220,7 +226,10 @@ elif name == "freehand":
          "summary":HOTFIX_PLAN, "usage":{"input_tokens":3,"output_tokens":2}},
     ])) + "\n", "code":0}
 else:
-    result = call("agent")
+    extra = {}
+    if name == "cursor-agent" and "\n" not in args[-1]:
+        extra["stdin_prompt"] = sys.stdin.buffer.read().decode("utf-8")
+    result = call("agent", extra)
     for filename, text in result.pop("write_files", {}).items():
         path = Path.cwd()/filename
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -319,7 +328,7 @@ class Service(http.server.BaseHTTPRequestHandler):
             self.send({"error": "missing synthetic credential"}, 401)
             return
         if self.path == "/attachment":
-            self.send(ATTACHMENT)
+            self.send(self.attachment())
         elif self.path.endswith("/transitions"):
             self.send(
                 {
@@ -350,7 +359,7 @@ class Service(http.server.BaseHTTPRequestHandler):
                                 "id": "1",
                                 "filename": "ticket.txt",
                                 "mimeType": "text/plain",
-                                "size": len(ATTACHMENT),
+                                "size": len(self.attachment()),
                                 "content": self.server.base_url + "/attachment",
                             }
                         ],
@@ -464,11 +473,21 @@ class Service(http.server.BaseHTTPRequestHandler):
                 return
         raise CheckError("public cancellation did not disconnect the fixture client")
 
+    def attachment(self) -> bytes:
+        """Return the deterministic attachment for this scenario."""
+        size = self.server.fixture.get("attachment_size")
+        return ATTACHMENT if size is None else b"a" * size
+
     def agent(self, payload: dict) -> dict:
         """Return provider-native text/JSON; inspect actual composed model context."""
         fixture = self.server.fixture
         args = payload["args"]
-        prompt = args[args.index("-p") + 1] if "-p" in args else args[-1]
+        stdin_prompt = payload.get("stdin_prompt")
+        prompt = (
+            stdin_prompt
+            if stdin_prompt is not None
+            else args[args.index("-p") + 1] if "-p" in args else args[-1]
+        )
         is_openspec = (
             "--output-format" in args
             and args[args.index("--output-format") + 1] == "text"
@@ -488,6 +507,17 @@ class Service(http.server.BaseHTTPRequestHandler):
             kind = "review"
         else:
             kind = "implement"
+        if "attachment_size" in fixture and kind in {"plan", "implement"}:
+            encoded = base64.b64encode(self.attachment()).decode("ascii")
+            require(
+                stdin_prompt is not None
+                and f'"ticket.txt": "{encoded}"' in prompt
+                and all(encoded not in arg for arg in args),
+                "model did not receive the exact attachment on stdin",
+            )
+            fixture.setdefault("attachment_prompt_bytes", {})[kind] = len(
+                prompt.encode("utf-8")
+            )
         if (
             kind == "implement"
             and fixture["workflow"] == "hotfix_ticket_delivery"
@@ -2193,7 +2223,11 @@ def run(
                     delivery_case = (
                         "validation"
                         if scenario == "verification-check-remediate"
-                        else scenario
+                        else (
+                            "success"
+                            if scenario in ATTACHMENT_CONTEXT_SCENARIOS
+                            else scenario
+                        )
                     )
                 server.fixture = fixture_state(example, delivery_case)
                 server.fixture["negative_first_verdict"] = scenario != delivery_case
@@ -2215,6 +2249,14 @@ def run(
                 }
                 if planning_enabled:
                     inputs["enable_planning"] = True
+                if scenario in ATTACHMENT_CONTEXT_SCENARIOS:
+                    server.fixture["attachment_size"] = (
+                        92 * 1024
+                        if scenario == "attachment-context-default"
+                        else 101353
+                    )
+                    if scenario == "attachment-context-override":
+                        inputs["jira_attachment_context_max_bytes"] = 163840
                 scenario_reference = reference
                 if scenario in {
                     "verification-readiness-retry",
@@ -2251,6 +2293,37 @@ def run(
                     server,
                     signoff_case=signoff_case,
                 )
+                if scenario in ATTACHMENT_CONTEXT_SCENARIOS:
+                    require(
+                        not server.fixture["errors"], "fake provider assertions failed"
+                    )
+                    if scenario == "attachment-context-overflow":
+                        require(
+                            state["status"] == "failed"
+                            and state["steps"]["project_attachments"]["status"]
+                            == "failed"
+                            and not server.fixture["agents"]
+                            and not any(
+                                item["method"] == "POST"
+                                and item["path"].endswith("/transitions")
+                                for item in server.fixture["requests"]
+                            ),
+                            "attachment overflow reached Jira or model effects",
+                        )
+                    else:
+                        prompts = server.fixture.get("attachment_prompt_bytes", {})
+                        require(
+                            state["status"] == "success"
+                            and {"plan", "implement"} <= prompts.keys(),
+                            "attachment did not reach planning and implementation",
+                        )
+                        if scenario == "attachment-context-override":
+                            require(
+                                min(prompts.values()) > 131072,
+                                "override did not exercise large prompt transport",
+                            )
+                    print(f"PASS {example} {scenario}: {state['status']}", flush=True)
+                    continue
                 if signoff_case:
                     if signoff_case == STANDALONE:
                         require(

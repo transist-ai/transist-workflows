@@ -140,7 +140,7 @@ In the runtime home, grant the reviewer access to the exact installed version:
 
 ```sh
 "$TRANSIST_BIN" approvers register reviewer --display "Release reviewer" --public-key reviewer.pub
-"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.6 \
+"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.7 \
   --gate merge-approval --all-decisions
 "$TRANSIST_BIN" runs gate request RUN_ID merge-approval --output request.json
 ```

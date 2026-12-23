@@ -643,7 +643,8 @@ class InstalledCheckerTests(unittest.TestCase):
             "resume_review_thread": ("resume", "review_thread"),
         }
         cursor = required_scenarios("cursor_ticket_delivery")
-        self.assertEqual(len(cursor), 17)
+        self.assertEqual(len(cursor), 20)
+        self.assertLessEqual(set(delivery.ATTACHMENT_CONTEXT_SCENARIOS), set(cursor))
         self.assertIn("verification-inconclusive", cursor)
         self.assertIn("verification-retry-after-approval", cursor)
         self.assertIn("verification-check-failure", cursor)

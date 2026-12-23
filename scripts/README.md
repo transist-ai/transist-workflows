@@ -139,6 +139,10 @@ Run just the merge sign-off scenarios with `--signoff-only`. Add
 `--example cursor_ticket_delivery` or `--example hotfix_ticket_delivery` to select
 one workflow. The unfiltered run includes the sign-off scenarios for both.
 
+Use `--example cursor_ticket_delivery --attachment-context-only` to run the
+default, overflow, and override attachment scenarios. The unfiltered run
+includes all three.
+
 ### Conversational authoring fixtures
 
 ```sh

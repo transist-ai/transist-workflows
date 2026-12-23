@@ -68,8 +68,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
-      # Published transist-plugins v0.2.0 catalog.
-      PLUGINS_REV: f9b546872818109e4b6266d77c7bb3bf09095bc2
+      # Exact catalog candidate for Cursor and OpenSpec stdin support.
+      PLUGINS_REV: 1f2b0a443884bc76cf482c2eed43e6a20bc449b6
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

@@ -1,8 +1,8 @@
 {
   "workflow": "cursor_ticket_delivery",
-  "version": "0.1.6",
-  "definition_sha256": "8b56d759df0b5a2cb1f0345781fdb9adbf13ddd732b352dea3e6a1ee41a2d8ea",
-  "projection_sha256": "1abed27d1126657cc056b213291188cdbaf3c3386a081505645b4607faa7a273",
+  "version": "0.1.7",
+  "definition_sha256": "9523c87804dea884976a47902d3d31433de5b88b2895ce4d436a850dcadce6b9",
+  "projection_sha256": "6b41725610e10b2bf53fe07a031c9f0250d4669ff56528c00a86f0986619afce",
   "projection": "scripts/explanation_snapshot.py",
   "reports_compared": 2
 }

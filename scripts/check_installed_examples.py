@@ -1095,9 +1095,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Run only the standalone and governed delivery sign-off scenarios",
     )
+    focused.add_argument("--attachment-context-only", action="store_true")
     args = parser.parse_args(argv)
     if args.retry_only and args.example != ["cursor_ticket_delivery"]:
         parser.error("--retry-only requires --example cursor_ticket_delivery")
+    if args.attachment_context_only and args.example != ["cursor_ticket_delivery"]:
+        parser.error(
+            "--attachment-context-only requires --example cursor_ticket_delivery"
+        )
     delivery_examples = ("cursor_ticket_delivery", "hotfix_ticket_delivery")
     if args.signoff_only and set(args.example) - set(delivery_examples):
         parser.error("--signoff-only only supports the two ticket delivery examples")
@@ -1128,7 +1133,17 @@ def main(argv: list[str] | None = None) -> int:
             if name in delivery_examples:
                 from installed_delivery import run
 
-                if args.retry_only:
+                if args.attachment_context_only:
+                    from installed_delivery import ATTACHMENT_CONTEXT_SCENARIOS
+
+                    run(
+                        binary,
+                        args.plugins_dir,
+                        base.resolve(),
+                        name,
+                        scenarios=ATTACHMENT_CONTEXT_SCENARIOS,
+                    )
+                elif args.retry_only:
                     run(
                         binary,
                         args.plugins_dir,

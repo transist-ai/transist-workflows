@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_pr_review_cycle
-version: 0.1.0
+version: 0.1.1
 modules:
   review_changes_flow: {path: pr_review_changes.module.yaml}
 outputs:
@@ -12,8 +12,9 @@ profiles:
     uses: process:openspec/verify
     with:
       output_mode: compact
-      max_context_file_bytes: 65536
-      max_prompt_bytes: 98304
+      max_context_file_bytes: 262144
+      max_prompt_bytes: 294912
+      prompt_transport: stdin
       ignore_paths: "{{inputs.ignore_paths}}"
       backend: "{{inputs.openspec_backend}}"
       model: "{{inputs.openspec_model}}"

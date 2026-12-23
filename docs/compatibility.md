@@ -8,7 +8,7 @@ Version output alone is not provenance.
 | Component | Release | Exact commit |
 | --- | --- | --- |
 | [Runtime candidate](https://github.com/transist-ai/transist/commit/c38db26a72b3451e7069c86752ad2e7028fe7d72) | `v0.2.0` | `c38db26a72b3451e7069c86752ad2e7028fe7d72` |
-| [Plugin catalog](https://github.com/transist-ai/transist-plugins/releases/tag/v0.2.0) | `v0.2.0` | `f9b546872818109e4b6266d77c7bb3bf09095bc2` |
+| [Plugin catalog candidate](https://github.com/transist-ai/transist-plugins/commit/1f2b0a443884bc76cf482c2eed43e6a20bc449b6) | Source | `1f2b0a443884bc76cf482c2eed43e6a20bc449b6` |
 
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer
@@ -31,12 +31,12 @@ The following pins describe the current checked-in examples, not future releases
 | Example | Exact plugin pins |
 | --- | --- |
 | `edge_fault_advisory` | `shell` at `0.1.0`; `openai.compatible` at `0.1.1` |
-| `ai_agent_plugins_canary` | `anthropic`, `freehand.cli`, `openai.compatible`, `opencode.cli` at `0.1.1`; `ollama.cli` at `0.1.2`; `cursor.cli`, `github.copilot.cli` at `0.1.0` |
-| `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli`, `github.cli`, `jira.rest`, `openspec`, `shell` at `0.1.0` |
+| `ai_agent_plugins_canary` | `anthropic`, `freehand.cli`, `openai.compatible`, `opencode.cli`, `cursor.cli` at `0.1.1`; `ollama.cli` at `0.1.2`; `github.copilot.cli` at `0.1.0` |
+| `cursor_ticket_delivery` | `git.cli` at `0.2.0`; `cursor.cli` and `openspec` at `0.1.1`; `github.cli`, `jira.rest`, `shell` at `0.1.0` |
 | `hotfix_ticket_delivery` | `git.cli` at `0.2.0`; `freehand.cli` at `0.1.1`; `github.cli`, `github.copilot.cli`, `jira.rest`, `shell` at `0.1.0` |
 
-All declared plugin pins match the published `v0.2.0` catalog. The catalog
-release is source-only; governed installation still requires signed packages.
+All declared plugin pins match the catalog candidate above. The catalog
+is source-only; governed installation still requires signed packages.
 
 The canary's `openai.compatible` defaults to `https://openrouter.ai/api/v1`
 and also allows `https://api.openai.com/v1`. Set `OPENAI_COMPATIBLE_API_KEY`

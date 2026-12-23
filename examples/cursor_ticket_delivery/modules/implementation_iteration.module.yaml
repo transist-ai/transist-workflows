@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_implementation_iteration
-version: 0.1.1
+version: 0.1.2
 modules:
   implementation_scan: {path: implementation_scan.module.yaml}
 inputs:
@@ -13,8 +13,9 @@ profiles:
     with:
       output_mode: compact
       history_mode: invocation
-      max_context_file_bytes: 65536
-      max_prompt_bytes: 98304
+      max_context_file_bytes: 262144
+      max_prompt_bytes: 294912
+      prompt_transport: stdin
       ignore_paths: "{{inputs.ignore_paths}}"
       timeout_ms: "{{inputs.agent_timeout_ms}}"
       allowed_tools: "{{inputs.agent_allowed_tools}}"

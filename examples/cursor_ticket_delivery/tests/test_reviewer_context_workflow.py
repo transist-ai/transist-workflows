@@ -21,7 +21,8 @@ class ReviewerContextWiringTests(unittest.TestCase):
         root = load("workflow.yaml")
         self.assertNotIn("reviewer_context_id", root["inputs"])
         self.assertNotIn("artifact_path_prefix", root["inputs"])
-        init = root["steps"][0]
+        validate, init = root["steps"][:2]
+        self.assertEqual(validate["id"], "validate_jira_attachment_context_max_bytes")
         self.assertEqual(init["id"], "initialize_reviewer_context")
         self.assertEqual(
             init["with"]["args"][-1],

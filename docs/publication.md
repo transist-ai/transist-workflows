@@ -14,6 +14,8 @@ Apache-2.0 licensing and attribution.
 1. Review the changed sources, versions, licenses, dependencies and CI results.
 2. Run focused checks for the change. See [validation](validation.md) for the
    complete native macOS and Linux acceptance gate and its current status.
+   Check [managed dispatch platforms](compatibility.md#managed-dispatch-platforms)
+   before selecting the candidate runners.
 3. For full acceptance, run `python3 -B scripts/check_public_snapshot.py --list`
    and export the approved inventory to a new absent directory outside the source:
 

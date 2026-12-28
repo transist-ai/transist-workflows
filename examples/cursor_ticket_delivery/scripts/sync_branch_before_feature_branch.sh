@@ -46,6 +46,27 @@ fi
 
 cd "$repo_path"
 
+# The broker password stays in the inherited environment, never in argv or traces.
+set +x
+managed=false
+broker_prefix=http://transist:
+if [[ ${HTTPS_PROXY:-} =~ ^${broker_prefix}[^@]+@127\.0\.0\.1:[0-9]+$ ]]; then
+  managed=true
+  export GIT_HTTP_PROXY_AUTHMETHOD=basic GIT_ALLOW_PROTOCOL=https
+  [[ $remote =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || usage
+  for direction in fetch push; do
+    options=(--all)
+    if [[ $direction == push ]]; then options+=(--push); fi
+    urls=$(git remote get-url "${options[@]}" "$remote" 2>/dev/null)
+    while IFS= read -r url; do
+      if [[ ! $url =~ ^https://github\.com(:443)?/[[:alnum:]_.-]+/[[:alnum:]_.-]+/?$ ]]; then
+        echo "managed Git requires GitHub HTTPS fetch and push URLs" >&2
+        exit 1
+      fi
+    done <<< "$urls"
+  done
+fi
+
 # Serialize trunk-fetch operations across concurrent invocations on the same
 # repo. All git worktrees of "$repo_path" share the same .git directory, so
 # parallel `git fetch` calls race on `refs/remotes/<remote>/<branch>` and
@@ -109,6 +130,13 @@ resolved_branch=$(resolve_branch)
 # concurrently for multiple feature worktrees of the same source repo, mutating
 # the shared HEAD/working tree introduces extra contention with no benefit
 # (each worktree is created from the freshly fetched remote-tracking ref).
-git fetch "$remote" "$resolved_branch"
+if [[ $managed == true ]]; then
+  git fetch "$remote" "$resolved_branch" >/dev/null 2>&1 || {
+    echo "managed Git fetch failed" >&2
+    exit 1
+  }
+else
+  git fetch "$remote" "$resolved_branch"
+fi
 
 printf '%s/%s\n' "$remote" "$resolved_branch"

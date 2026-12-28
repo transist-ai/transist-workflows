@@ -9,8 +9,8 @@ Keep the answer as a managed document. Do not operate the machine.”
 ## Generated workflow explanation
 
 The checked-in [explanation snapshot](explanation.txt) is a deterministic projection
-of actual `workflows explain` JSON, generated with the
-[current source tuple](../../docs/compatibility.md). Installed fixtures regenerate
+of [#128 candidate](../../docs/compatibility.md) `workflows explain` JSON.
+Installed fixtures regenerate
 it twice and require byte equality. The complete CLI report includes contract
 digests and bindings; the portable projection omits platform-specific payload
 digests. It is explanation, not validation, authorization or execution consent.
@@ -25,7 +25,7 @@ With the two exact plugins installed in an explicit authoring home, reproduce it
 
 ## Expected result
 
-`edge_fault_advisory@0.1.1` runs `shell/read_file` → manual document review →
+`edge_fault_advisory@0.2.0` runs `shell/read_file` → manual document review →
 `openai.compatible/chat_complete`. The workspace is read-only. `diagnostic_path`
 defaults to `diagnostics.txt`; `workspace_path` and an account-supported `model`
 are required. The bounded UTF-8 capture becomes the runtime-owned `diagnostic`
@@ -51,15 +51,14 @@ remains a failed run. There is no revision loop or automatic approval.
 
 ## Validation and deliberate execution
 
-Requirements: the verified Transist `0.2.0` binary, Python 3.11 with the pinned
-dependencies, and `shell@0.1.0` / `openai.compatible@0.1.1` manifests from the
+Requirements: the unreleased #128 binary, Python 3.11 with the pinned
+dependencies, and `shell@0.1.0` / `openai.compatible@0.2.0` manifests from the
 matching plugin checkout. Supply credentials externally through the runtime
 secret provider, never through inputs, prompt text or documents.
 
-The launcher defaults to **source validation only**, using a fresh retained
-standalone home under ignored `tmp/`. It installs the two dependencies and enables
-process secret-delivery metadata only there; it creates no run and requires no
-credential. It selects the workspace/file without opening diagnostic contents:
+By default the launcher prints a proposed JSON policy and exits before home
+creation or CLI calls. Review the exact workspace, action pins, logical secret,
+gate and OpenRouter tunnel. Save the reviewed JSON outside the workspace:
 
 ```sh
 .venv/bin/python -B examples/edge_fault_advisory/run_local.py \
@@ -69,8 +68,15 @@ credential. It selects the workspace/file without opening diagnostic contents:
   --workspace /absolute/workspace --diagnostic-path diagnostics.txt
 ```
 
+Repeat with `--reviewed-policy /absolute/path/to/reviewed.json` for offline
+source validation. Only an exact match is accepted. This creates a fresh retained
+standalone allowlist home and a separate user `HOME` under ignored `tmp/`,
+outside the workspace. It enables process secret delivery, installs both
+plugins and applies only that policy. No credentials enter source validation.
+See [governed use](../../docs/governed-use.md) for the dry-run limitation.
+
 **Execution approval is separate:** only after reviewing the definition, inputs
-and requested effects, repeat with `--execute`. This explicitly selects local
+and requested effects, add `--execute` to that command. This explicitly selects local
 capture/start, installs the workflow source, and requires live readiness including
 `OPENAI_COMPATIBLE_API_KEY`. Declared document payload checks defer to dispatch;
 failed authority, secrets and prerequisites still block. The launcher prints the
@@ -101,10 +107,10 @@ file. Preserve the runtime home while its evidence is needed.
 
 ## Authority and offline fixtures
 
-Root networking is denied. Only `advise` requests TLS to `openrouter.ai:443`, with
+Capture uses `none`. Only `advise` requests managed TLS to `openrouter.ai:443`, with
 no redirects; the destination and logical secret reference remain explicit and
 literal. A provider change requires reviewing both `base_url` and its exact
-allowlist. Process egress declarations are not a complete OS network guarantee.
+step policy and tunnel grant. The broker cannot inspect encrypted content.
 Model output is untrusted advice; it authorizes no device action.
 
 The [selected source and installed checks](../../scripts/README.md) use fictional

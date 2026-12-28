@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_verify_candidate
-version: 0.1.3
+version: 0.2.0
 modules:
   project_verifier: {path: project_verifier.module.yaml}
 inputs:
@@ -22,6 +22,7 @@ profiles:
       fail_on_mismatch: false
 steps:
   - id: capture_verification_candidate
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
@@ -29,6 +30,7 @@ steps:
   - id: check_verification_readiness
     module: {ref: project_verifier, rerun_mode: fresh, inputs: {phase: verify}}
   - id: validate_changes
+    network: {mode: managed, allow_hosts: [agentn.us.api5.cursor.sh, api2.cursor.sh], allow_ports: [443], tls_required: true}
     uses: process:openspec/verify
     profile: verify
     prompt_file: prompts/verify_candidate.md
@@ -38,6 +40,7 @@ steps:
       context_files: [{$document: reviewer_context, access: read}, {$document: jira_issue, access: read}, {$document: attachment_context, access: read}, {$document: approved_change, access: read}, {$document: approved_notes, access: read}, {$document: verification_receipt, access: read}]
       report_file: {$document: validation_report, access: write}
   - id: classify_verification
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3

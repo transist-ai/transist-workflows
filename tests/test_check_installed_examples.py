@@ -155,6 +155,31 @@ class InstalledCheckerTests(unittest.TestCase):
         result = handler.github(["pr", "create", "--body", "body", "--base", "release"])
         self.assertEqual(result["stdout"], delivery.URL + "\n")
 
+    def test_fixture_git_only_reports_staging_and_remote_calls(self) -> None:
+        """Local checks must work under none; staging must remain observable."""
+        with tempfile.TemporaryDirectory() as temporary, contextlib.chdir(temporary):
+            repo = Path(temporary)
+            delivery.git(repo, "init", "-q")
+            (repo / "file").write_text("fixture")
+            for args, expected in (
+                (["rev-parse", "--show-prefix"], 0),
+                (["add", "file"], 1),
+            ):
+                with patch.object(sys, "argv", ["git", *args]), patch(
+                    "urllib.request.urlopen", return_value=io.BytesIO(b"{}")
+                ) as request, contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(SystemExit) as stopped:
+                        exec(
+                            delivery.PEER,
+                            {"REAL_GIT": "/usr/bin/git", "BASE": "http://fake"},
+                        )
+                self.assertEqual(stopped.exception.code, 0)
+                self.assertEqual(request.call_count, expected)
+                if expected:
+                    self.assertIn(
+                        "file", json.loads(request.call_args.args[0].data)["tracked"]
+                    )
+
     def test_fake_fetch_updates_real_local_tracking_ref(self) -> None:
         """Exercise the actual peer with local Git objects and mocked transport."""
         with tempfile.TemporaryDirectory() as temporary:
@@ -726,6 +751,13 @@ class InstalledCheckerTests(unittest.TestCase):
                     ],
                 )
                 authoring.assert_called_once()
+                delivery.reset_mock()
+                self.assertEqual(checker.main(args + ["--standalone-only"]), 0)
+                self.assertEqual(authoring.call_count, 2)
+                self.assertEqual(
+                    [call.kwargs for call in delivery.call_args_list],
+                    [{"signoff_admin": None}, {"signoff_admin": None}],
+                )
                 delivery.side_effect = checker.CheckError("required fixture failed")
                 self.assertEqual(
                     checker.main(args + ["--example", "cursor_ticket_delivery"]), 1

@@ -188,7 +188,11 @@ if name == "git":
         staged = subprocess.run([REAL_GIT,"ls-files","--cached","-z"],
             capture_output=True, text=True, check=True).stdout
         extra["tracked"] = staged.split("\0")
-    remote = call("git", extra)
+    # Local queries, checkout and scans run under mode:none. Only remote
+    # verbs and the fixture's staging observer need the loopback peer.
+    remote = {}
+    if args and args[0] in {"fetch","push","pull","ls-remote","add","commit"}:
+        remote = call("git", extra)
     if args[:1] == ["pull"] and args[-1:] == ["release"] and remote.get("merged"):
         merge_args = [REAL_GIT,"merge","--no-edit","-X","theirs","PROJ-123"]
         completed = subprocess.run(merge_args,
@@ -1831,10 +1835,14 @@ def record_provenance(
     receipt["explanation_sha256"] = hashlib.sha256(reports[0].encode()).hexdigest()
     receipt["projection_sha256"] = hashlib.sha256(projection.encode()).hexdigest()
     expected = json.loads((workflow.parent / "explanation.snapshot.json").read_text())
-    receipt["snapshot_matches"] = (
-        expected["definition_sha256"] == receipt["definition_sha256"]
-        and expected["projection_sha256"] == receipt["projection_sha256"]
-    )
+    receipt["snapshot_matches"] = expected == {
+        "workflow": explanation["workflow"]["id"],
+        "version": explanation["workflow"]["version"],
+        "definition_sha256": receipt["definition_sha256"],
+        "projection_sha256": receipt["projection_sha256"],
+        "projection": "scripts/explanation_snapshot.py",
+        "reports_compared": len(reports),
+    }
     if require_snapshot:
         require(
             receipt["snapshot_matches"],
@@ -2155,11 +2163,27 @@ def run(
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
                 )
             flow = copy.deepcopy(original)
-            flow["network"] = local_network(server.server_port)
-            if example == "hotfix_ticket_delivery":
-                next(s for s in flow["steps"] if s["id"] == "draft_hotfix_plan")[
-                    "network"
-                ] = {"mode": "none"}
+
+            # Only the disposable fixture copy talks to the existing peer.
+            # The test verifier and staging observer report to this listener.
+            def bind_peer(document: dict) -> None:
+                for step in document["steps"] + document.get("cleanup", []):
+                    if (
+                        step.get("network", {}).get("mode") == "managed"
+                        or step["id"] == "run_verifier"
+                        or step.get("uses") == "process:git.cli/commit_worktree"
+                    ):
+                        step["network"] = (
+                            {"mode": "none"}
+                            if step["id"] == "draft_hotfix_plan"
+                            else local_network(server.server_port)
+                        )
+
+            bind_peer(flow)
+            for module in (driver.source / "modules").glob("*.module.yaml"):
+                document = yaml.safe_load(module.read_text())
+                bind_peer(document)
+                module.write_text(yaml.safe_dump(document, sort_keys=False))
             reference = driver.install_flow(flow, example + "_fixture")
             if admin is not None:
                 driver.cli(
@@ -2202,7 +2226,7 @@ def run(
                     binding.write_text(
                         original_binding.replace(
                             "scripts/project_verifier.py", f"scripts/{asset}"
-                        ).replace('"3700"', f'"{timeout}"')
+                        ).replace("'3700'", f"'{timeout}'")
                     )
                     managed_references[kind] = driver.install_flow(
                         flow, f"{example}_fixture_{kind}"

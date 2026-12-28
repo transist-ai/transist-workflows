@@ -1,9 +1,9 @@
 schema: transist.flow.v1
 id: approved_draft_publication
-version: 0.1.0
+version: 0.2.0
 plugins:
   shell: 0.1.0
-  openai.compatible: 0.1.1
+  openai.compatible: 0.2.0
   github.cli: 0.1.0
 inputs:
   workspace_path: {type: string, required: true}
@@ -16,12 +16,6 @@ inputs:
 workspace:
   path: "{{inputs.workspace_path}}"
   access: read_only
-network:
-  mode: loopback
-  allow_hosts: [127.0.0.1]
-  allow_ports: [18765]
-  tls_required: false
-  max_redirects: 0
 documents:
   brief: {kind: file, max_bytes: 65536}
   draft: {kind: file, max_bytes: 65536}
@@ -35,6 +29,7 @@ steps:
       output_mode: compact
       output_file: {$document: brief, access: write}
   - id: compose
+    network: {mode: loopback, allow_hosts: [127.0.0.1], allow_ports: [18765]}
     uses: process:openai.compatible/chat_complete
     with:
       base_url: http://127.0.0.1:18765/v1
@@ -59,6 +54,7 @@ steps:
           reject: Stop without publication.
           request_changes: Reject and start a fresh run; no revision loop.
   - id: publish
+    network: {mode: loopback, allow_hosts: [127.0.0.1], allow_ports: [18765]}
     uses: process:github.cli/pr_create
     with:
       repo: "{{inputs.repository}}"

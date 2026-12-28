@@ -61,15 +61,17 @@ jobs:
         env:
           BLACK_CACHE_DIR: ${{ runner.temp }}/black-cache
         run: python3 -B scripts/check_static.py
+      - name: Test offline network checks
+        run: python3 -B -m unittest discover -s tests -p test_network.py
 
   cursor-acceptance:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Full acceptance' || 'Cursor verification retry' }}
     if: github.event_name != 'push'
     runs-on: macos-15
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 60 }}
     env:
-      # Exact merged catalog revision for Cursor and OpenSpec stdin support.
-      PLUGINS_REV: 7fc126b42dc6c0cdeb6b137c72b120395a5a4129
+      RUNTIME_REV: cc127a654747e5091766f3781ecdb2177af8756b
+      PLUGINS_REV: cacb82eba061798e1120ccfbe70209f5957eb1b4
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -103,18 +105,15 @@ jobs:
             printf '%s  %s\n' "$3" "$2" | shasum -a 256 --check -
           }
 
-          # minisign only verifies the published bytes; no signing key is needed.
-          if ! command -v minisign >/dev/null; then
-            brew install minisign
-          fi
-          archive=transist-v0.2.0-aarch64-apple-darwin.tar.gz
-          release=https://github.com/transist-ai/transist/releases/download/v0.2.0
-          checked_download "$release/$archive" "$archive" \
-            68e34613f4da4e58c1c371db5473ac2a00d96b5ac7b2d51c68f86352f373b2e7
-          download "$release/$archive.minisig" "$archive.minisig"
-          minisign -Vm "$archive" -P RWRWKx9WrAYrIHlPpT1eTyTodKHmYcLdXqanG4RFeYWFA8cBu39siM9h
-          tar -xzf "$archive"
-          bin="$PWD/${archive%.tar.gz}/bin"
+          git init -q runtime
+          git -C runtime fetch --no-tags --depth 1 https://github.com/transist-ai/transist.git "$RUNTIME_REV"
+          git -C runtime checkout --detach FETCH_HEAD
+          test "$(git -C runtime rev-parse HEAD)" = "$RUNTIME_REV"
+          (cd runtime && cargo build --locked -p transist-cli -p transist-admin --bin transist --bin transist-admin)
+          bin="$PWD/runtime/target/debug"
+          python3 -m pip install -r "$GITHUB_WORKSPACE/requirements-dev.txt"
+          (cd "$GITHUB_WORKSPACE" && python3 -B -m unittest discover -s tests)
+          python3 -B "$GITHUB_WORKSPACE/scripts/check_network.py" --strict --transist "$bin/transist"
           printf 'TRANSIST_BIN=%s\nADMIN_BIN=%s\n' "$bin/transist" "$bin/transist-admin" >> "$GITHUB_ENV"
 
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
@@ -134,6 +133,7 @@ jobs:
           fi
 
           plugins="$ACCEPTANCE_ROOT/plugins"
+          [[ "$PLUGINS_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected an exact plugin commit"; exit 1; }
           git init -q "$plugins"
           git -C "$plugins" fetch --no-tags --depth 1 https://github.com/transist-ai/transist-plugins.git "$PLUGINS_REV"
           git -C "$plugins" checkout --detach FETCH_HEAD
@@ -203,16 +203,16 @@ jobs:
           run_check root-units python3 -B -m unittest discover -s tests
           run_check cursor-units python3 -B -m unittest discover -s examples/cursor_ticket_delivery/tests
           run_check hotfix-units python3 -B -m unittest discover -s examples/hotfix_ticket_delivery/tests
-          run_check source python3 -B scripts/check_examples.py --transist "$TRANSIST_BIN" \
+          run_check source python3 -B scripts/check_examples.py --fixture-policy --transist "$TRANSIST_BIN" \
             --plugins-dir "$plugins" --home-base "$TMPDIR"
           run_check hotfix-runtime python3 -B examples/hotfix_ticket_delivery/tests/run_runtime_regressions.py \
             --transist "$TRANSIST_BIN" --shell-plugin "$plugins/plugins/shell" --fixture-base "$TMPDIR"
           run_check inventory python3 -B scripts/check_public_snapshot.py --list
           run_check gitleaks gitleaks dir --redact --no-banner "$PWD"
           run_check export-parity git diff --exit-code
-          run_check cursor-installed python3 -B scripts/check_installed_examples.py \
+          run_check installed python3 -B scripts/check_installed_examples.py \
             --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" --plugins-dir "$plugins" \
-            --fixture-base "$TMPDIR" --example cursor_ticket_delivery
+            --fixture-base "$TMPDIR"
           exit "$failed"
       - name: Retain acceptance receipts
         if: always()

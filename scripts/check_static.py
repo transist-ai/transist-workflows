@@ -9,15 +9,11 @@ import subprocess
 import sys
 import tempfile
 
-from check_examples import inspect_graph, load_yaml
+from check_examples import load_yaml
+from check_network import FIXTURES, calls, ratchet
 from check_public_snapshot import EXAMPLES, candidate_files, check_file
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = {
-    "diagnostic_advisory",
-    "approved_draft_publication",
-    "two_approval_revision",
-}
 
 
 def inspect_source(root: Path, paths: list[Path]) -> None:
@@ -41,7 +37,7 @@ def inspect_source(root: Path, paths: list[Path]) -> None:
             workflow = directory / name / "workflow.yaml"
             if workflow.relative_to(root) not in paths:
                 raise ValueError("maintained graph absent from approved inventory")
-            inspect_graph(workflow)
+            ratchet(name, calls(workflow))
 
 
 def commands(paths: list[Path], staging: Path) -> list[list[str]]:

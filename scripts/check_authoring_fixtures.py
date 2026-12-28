@@ -274,8 +274,6 @@ def decide(driver: DeliveryDriver, name: str, gate_id: str, decision: str) -> di
 def relocated(flow: dict, port: int) -> dict:
     """Bind the one fake port identically for both revisions, preserving all else."""
     flow = copy.deepcopy(flow)
-    if flow["network"]["mode"] != "none":
-        flow["network"] = local_network(port)
     for step in flow["steps"]:
         if step.get("network", {}).get("mode") == "loopback":
             step["network"] = local_network(port)

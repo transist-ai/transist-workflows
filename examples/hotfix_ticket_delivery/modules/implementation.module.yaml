@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_implementation_loop
-version: 0.1.0
+version: 0.1.1
 modules:
   iteration: {path: implementation_iteration.module.yaml}
 steps:
@@ -14,6 +14,7 @@ steps:
   - id: implementation_iteration
     module: {ref: iteration, rerun_mode: fresh}
   - id: require_implementation_approval
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3

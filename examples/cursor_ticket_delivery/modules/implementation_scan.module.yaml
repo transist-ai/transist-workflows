@@ -1,8 +1,9 @@
 schema: transist.module.v1
 id: cursor_implementation_scan
-version: 0.1.0
+version: 0.2.0
 steps:
   - id: fetch_base
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:shell/exec
     with:
       command: python3
@@ -14,9 +15,11 @@ steps:
       then: [{ref: scan_from_trunk}]
       else: [{ref: scan_from_pr_base}]
   - id: scan_from_trunk
+    network: {mode: none}
     uses: process:git.cli/scan_instruction_comments
     with: {output_mode: compact, scope: changed, marker: "{{inputs.comment_marker}}", base_ref: "refs/remotes/{{inputs.git_remote}}/{{inputs.trunk_branch}}", output_file: {$document: tst_comments, access: write}}
   - id: scan_from_pr_base
+    network: {mode: none}
     uses: process:git.cli/scan_instruction_comments
     with: {output_mode: compact, scope: changed, marker: "{{inputs.comment_marker}}", base_ref: "refs/remotes/{{inputs.git_remote}}/{{inputs.pr_base_branch}}", output_file: {$document: tst_comments, access: write}}
   - {id: finish, control: control.finish}

@@ -7,7 +7,13 @@ revisions, then use explicit Git/GitHub steps to commit, push, review and merge.
 
 ## Deterministic explanation and expected result
 
-`hotfix_ticket_delivery@0.2.3` fetches the issue and an attachment tree, optionally
+`hotfix_ticket_delivery@0.3.0` sets `network: {mode: none}` for local work
+in the root and five modules. This covers working-file checks, document and
+review processing, local comment scans and local branch deletion. Fetches
+remain separate. Scans require local Git objects. Checkout and commit hooks
+must work offline.
+
+The workflow fetches the issue and an attachment tree, optionally
 drafts an advisory plan with Freehand, implements
 the fix with Copilot, waits at implementation review, commits/pushes, drafts an
 ordinary PR, and runs bounded PR review/remediation before squash merge and Jira
@@ -26,8 +32,10 @@ set `EXPLANATION_JSON` to a file outside this package.
 The [historical Step 10 evidence](../../docs/history/revised-workflow-authoring-step-10.md) records
 two identical actual CLI reports and their portable Step 9 projection. Full JSON
 includes nested module steps, gates, bounds, authority and asset/contract digests.
-[The generated snapshot](explanation.snapshot.json) fingerprints the definition
-and portable text; the full JSON/text stay in retained validation evidence.
+[The candidate snapshot](explanation.snapshot.json) records definition and
+projection hashes from two identical #128 explanations of `0.3.0` with six
+installed plugins. [Historical release evidence](../../docs/compatibility.md)
+covers `0.2.4`, which had 30 blocked process calls under #117.
 Prompts and scripts remain opaque external behavior. An explanation is neither
 readiness nor permission to execute.
 
@@ -42,8 +50,8 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 
 ## Prerequisites and authority
 
-- Transist `0.2.0` with typed `run.id` metadata. Install the exact plugin
-  pins in `workflow.yaml`, including `freehand.cli@0.1.1`.
+- [#128 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
+  Use HTTPS Git remotes and exact pins including `freehand.cli@0.1.2`.
 - Real selected `git.cli`, `github.cli`, `github.copilot.cli`, `jira.rest` and
   `shell` packages. The GitHub package must include publication reconciliation;
   gate-aware contracts must accept the runtime's exact reviewed decision shape.
@@ -52,9 +60,9 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 - `JIRA_AUTH_HEADER` is a runtime secret reference, never an input or persisted file.
   Copy `inputs.example.yaml` outside the package; set the actual repository, ticket,
   Jira URL, branch/trunk, statuses, models and approval count.
-- Edit the root's exact fictional Jira host allowlist **before** packaging or
-  installation. Root authority is inherited by modules: full access to the exact
-  selected workspace, declared GitHub/Copilot/Jira HTTPS hosts and port 443. A
+- Review the fictional Jira host on each Jira invoke before packaging.
+  The root requests full workspace access. Only managed invokes request
+  HTTPS/443 tunnels, including cleanup sync. A
   declaration requests authority; governed policy must grant it separately.
 
 Install reviewed dependencies into a fresh authoring home, then check unbound and
@@ -78,8 +86,8 @@ by default. Override with `planning_model`, `planning_reasoning_effort`, or
 `planning_timeout_ms` (default: 180000).
 
 The planner reads the Jira issue and attachment projection and can inspect the
-workspace read-only. This sends task data to OpenAI. The process network
-allowlist describes requested destinations; it is not an OS egress filter.
+workspace read-only. This sends task data to OpenAI. The only requested
+tunnel is `https://api.openai.com:443`. Review grants again when enabling it.
 Freehand limits each context file to 64 KiB and the composed task to 96 KiB.
 An oversized context or failed planner stops before implementation. The plan
 is saved in the 16 KiB managed `hotfix_plan` document. With planning off, Copilot
@@ -126,7 +134,7 @@ validates it, and matches it literally, ignoring case, after a supported leading
 comment delimiter (for example, `# Review: add a test`). Scan results give source
 locations in the `tst_comments` managed document; that identifier is not a
 workspace filename.
-Both scans use `git.cli@0.2.0` changed-file scope. A separate `shell/exec` step
+Both scans use `git.cli@0.2.1` changed-file scope. A separate `shell/exec` step
 fetches the configured remote's effective PR base into its tracking ref before
 branch creation and each implementation scan; new feature branches start at that
 ref. The effective base is `pr_base_branch` when set, otherwise `trunk_branch`.
@@ -196,7 +204,7 @@ document-review checks; it never executes the installed operational workflow.
 
 ```sh
 "$PYTHON" -B -m unittest discover -s tests -v
-"$PYTHON" -B ../../scripts/check_examples.py --transist "$TRANSIST_BIN" \
+"$PYTHON" -B ../../scripts/check_examples.py --fixture-policy --transist "$TRANSIST_BIN" \
   --plugins-dir "$PLUGINS_DIR" --home-base "$SOURCE_CHECK_BASE" \
   --example hotfix_ticket_delivery
 "$PYTHON" -B ../../scripts/check_installed_examples.py --transist "$TRANSIST_BIN" \

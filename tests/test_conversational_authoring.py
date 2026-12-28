@@ -28,9 +28,9 @@ class AuthoringFixtureTests(unittest.TestCase):
         for name in authoring.INVENTORY:
             path = authoring.FIXTURES / name / "workflow.yaml"
             flow, pins, actions = inspect_graph(path)
-            self.assertEqual(pins["openai.compatible"], "0.1.1")
+            self.assertEqual(pins["openai.compatible"], "0.2.0")
             self.assertTrue(
-                all(version in {"0.1.0", "0.1.1"} for version in pins.values())
+                all(version in {"0.1.0", "0.2.0"} for version in pins.values())
             )
             self.assertEqual(flow["workspace"]["access"], "read_only")
             self.assertIn("process:openai.compatible/chat_complete", actions)

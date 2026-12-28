@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_pr_review_changes
-version: 0.1.2
+version: 0.2.0
 profiles:
   author:
     uses: process:github.copilot.cli/exec_task
@@ -18,11 +18,13 @@ profiles:
       reasoning_effort: "{{inputs.review_remediation_reasoning_effort}}"
 steps:
   - id: refresh_branch_from_remote
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:git.cli/pull_current_branch
     with:
       output_mode: compact
       remote: "{{inputs.git_remote}}"
   - id: check_working_files
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
@@ -31,15 +33,18 @@ steps:
         - --repo-path
         - "{{inputs.repo_path}}"
   - id: fetch_pr_scan_base
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/fetch_scan_base.py, --remote, "{{inputs.git_remote}}", --branch, "{{inputs.pr_base_branch}}", --fallback-branch, "{{inputs.trunk_branch}}", --pr-file, {$document: pr, access: read}]
   - id: scan_tst_comments
+    network: {mode: none}
     uses: process:git.cli/scan_instruction_comments
     with: {output_mode: compact, scope: changed, marker: "{{inputs.comment_marker}}", pr_file: {$document: pr, access: read}, remote: "{{inputs.git_remote}}", output_file: {$document: tst_comments, access: write}}
   # No local gate; review changes are committed and pushed immediately.
   - id: implement_review_changes
+    network: {mode: managed, allow_hosts: [api.github.com, api.githubcopilot.com, github.com], allow_ports: [443], tls_required: true}
     uses: process:github.copilot.cli/exec_task
     profile: author
     prompt: |
@@ -110,6 +115,7 @@ steps:
       summary_title_file: {$document: change_summary_title, access: write}
       pr_body_file: {$document: pr_body, access: write}
   - id: check_working_files_before_commit
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
@@ -118,6 +124,7 @@ steps:
         - --repo-path
         - "{{inputs.repo_path}}"
   - id: commit_review_changes
+    network: {mode: none}
     uses: process:git.cli/commit_worktree
     with:
       output_mode: compact
@@ -126,6 +133,7 @@ steps:
       add_all: true
       allow_no_changes: true
   - id: push_review_changes
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:git.cli/push_current_branch
     with:
       output_mode: compact

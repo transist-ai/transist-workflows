@@ -2,8 +2,10 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,6 +15,66 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class FetchScanBaseTests(unittest.TestCase):
     """Test declared branch selection without executing network operations."""
+
+    def test_managed_git_environment(self) -> None:
+        """Check proxy settings and URL refusal with a local Git recorder."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = root / "git"
+            git.write_text(
+                """#!/bin/sh
+test "$GIT_HTTP_PROXY_AUTHMETHOD" = basic || exit 5
+test "$GIT_ALLOW_PROTOCOL" = https || exit 5
+echo "$*" >> calls
+case "$1" in
+  remote) if test "$2" = get-url; then echo "$URL"; else echo origin; fi ;;
+  rev-parse) pwd ;;
+  ls-remote) printf 'ref: refs/heads/main\\tHEAD\\n' ;;
+esac
+"""
+            )
+            git.chmod(0o755)
+            proxy = "http://transist:" + "synthetic@127.0.0.1:1234"
+            env = {
+                "PATH": directory + os.pathsep + os.defpath,
+                "HTTPS_PROXY": proxy,
+                "https_proxy": proxy,
+            }
+            for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
+                owner = ROOT / "examples" / name
+                for command in (
+                    [
+                        sys.executable,
+                        owner / "modules/scripts/fetch_scan_base.py",
+                        "--branch",
+                        "main",
+                    ],
+                    [
+                        "/bin/bash",
+                        owner / "scripts/sync_branch_before_feature_branch.sh",
+                        "--repo-path",
+                        directory,
+                    ],
+                ):
+                    for url, allowed in (
+                        ("https://github.com/org/project.git", True),
+                        ("git@github.com:org/project.git", False),
+                        ("https://github.com:444/org/project", False),
+                    ):
+                        (root / "calls").write_text("")
+                        result = subprocess.run(
+                            [*command, "--remote", "origin"],
+                            cwd=root,
+                            env=dict(env, URL=url),
+                            capture_output=True,
+                            text=True,
+                        )
+                        calls = (root / "calls").read_text()
+                        self.assertEqual(result.returncode == 0, allowed, result.stderr)
+                        self.assertEqual("fetch " in calls, allowed)
+                        self.assertNotIn(
+                            "synthetic", calls + result.stdout + result.stderr
+                        )
 
     def test_copies_and_authorized_fetches(self) -> None:
         """Only one exact tracking ref is updated, including a non-trunk PR base."""

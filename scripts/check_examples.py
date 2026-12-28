@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate public example graphs with Transist 0.2.0; never dispatch a workflow.
+"""Validate public example graphs with the #128 candidate; never dispatch a workflow.
 
 Only source-mode `workflows check --path` is used. Installed-workflow readiness
 can probe adapters and is deliberately excluded. No environment credentials are
@@ -670,6 +670,14 @@ def runtime_command(
     if not isinstance(report, dict):
         raise CheckError(f"{phase}: invalid runtime report; incomplete")
     nodes = walk(report)
+    if phase == "fixture policy review":
+        if result.returncode != 1 or {
+            n.get("code")
+            for n in report.get("checks", [])
+            if n.get("status") == "failed"
+        } != {"capability_not_granted"}:
+            raise CheckError("expected missing exact fixture capabilities")
+        return report
     if result.returncode or any(
         n.get("status") in ("failed", "blocked", "error") or n.get("valid") is False
         for n in nodes
@@ -706,6 +714,7 @@ def runtime_command(
             "input_schema",
             "input_missing",
             "capability_not_granted",
+            "managed_egress_policy_required",
             "plugin_contract",
             "filesystem_workspace_boundary",
             "network_egress_boundary",
@@ -779,14 +788,58 @@ def representative_inputs(
     return target
 
 
+# Reviewed #128 sample fragments, including exact workflow, plugins, actions,
+# operations, secret names and gates. Only the two synthetic paths vary.
+FIXTURE_POLICIES = {
+    "ai_agent_plugins_canary": (
+        "30a6d59d4522fa36ad8d07af1eeac8623162a437b1cef3690c457cdd2b7e9c98"
+    ),
+    "cursor_ticket_delivery": (
+        "ae857d69b3114804591dd9731fc6c6a715392483eb9fe5aacadf2df3a4ee757a"
+    ),
+    "edge_fault_advisory": (
+        "fcada2432f94c1c84770101098c9c060a400657cb2a7dec40e933af3abcf885a"
+    ),
+    "hotfix_ticket_delivery": (
+        "ca4472bdab7a9d919832ddd3671245259815fcf36e49bc2a3afd44832bdb7460"
+    ),
+    "hotfix_ticket_delivery:planning": (
+        "87869179b6486ef93a4f40b9d2e5490ae659373046cca64b6b67a520ba6586b3"
+    ),
+}
+
+
+def fixture_grants(name: str, scratch: Path, report: dict) -> dict:
+    """Return only exact reviewed sample grants for the isolated checker home."""
+    fragment = report.get("report", {}).get("policy_suggestion")
+    raw = json.dumps(fragment, sort_keys=True)
+    normalized = raw.replace(
+        f'workspace://{scratch}/workspace"', 'workspace://WORKSPACE"'
+    ).replace(f'file://{scratch}/user/.cursor"', 'file://CURSOR"')
+    if (
+        "workspace://WORKSPACE" in raw
+        or "file://CURSOR" in raw
+        or hashlib.sha256(normalized.encode()).hexdigest() != FIXTURE_POLICIES.get(name)
+    ):
+        raise CheckError("unreviewed fixture authority; no grants applied")
+    return {key: fragment[key] for key in ("grant_sets", "workflow_grants")}
+
+
 def validate_example(
-    example: Path, binary: Path, checkout: Path, home_base: Path
+    example: Path,
+    binary: Path,
+    checkout: Path,
+    home_base: Path,
+    *,
+    fixture_policy: bool = False,
 ) -> None:
     """Install exact plugins and check unbound/bound source in a fresh home."""
     workflow = contained_file(example, "workflow.yaml")
     definition, pins, actions = inspect_graph(workflow)
     if definition["id"] != example.name:
         raise CheckError("root workflow identity must match example directory")
+    if not fixture_policy:
+        raise CheckError("bound #128 checks require explicit --fixture-policy")
     manifests = plugin_manifests(checkout, pins, actions)
     with tempfile.TemporaryDirectory(
         prefix="transist-example-", dir=home_base
@@ -802,6 +855,10 @@ def validate_example(
             "home init",
         )
         configure_static_home(home)
+        config_path = home / "config.yaml"
+        config = load_yaml(config_path)
+        config["policy"]["profile"] = "allowlist"
+        config_path.write_text(yaml.safe_dump(config))
         for manifest in manifests:
             staged = stage_plugin(manifest, scratch, env)
             runtime_command(
@@ -819,22 +876,36 @@ def validate_example(
             "unbound source",
         )
         inputs = representative_inputs(example, scratch, definition)
-        runtime_command(
-            binary,
-            [
-                "workflows",
-                "check",
-                "--path",
-                str(workflow),
-                "--inputs-file",
-                str(inputs),
-                "--home",
-                str(home),
-            ],
-            scratch,
-            env,
-            "bound source",
-        )
+        bound = [
+            "workflows",
+            "check",
+            "--path",
+            str(workflow),
+            "--inputs-file",
+            str(inputs),
+            "--home",
+            str(home),
+        ]
+        variants = [example.name]
+        if example.name == "hotfix_ticket_delivery":
+            variants.append(example.name + ":planning")
+        sample = json.loads(inputs.read_text())
+        for variant in variants:
+            if variant.endswith(":planning"):
+                if sample.get("enable_planning") is not False:
+                    raise CheckError("expected planning disabled in the Hotfix sample")
+                inputs.write_text(json.dumps(dict(sample, enable_planning=True)))
+            # Each branch starts without grants, including the optional planner.
+            config_path.write_text(yaml.safe_dump(config))
+            report = runtime_command(
+                binary, bound, scratch, env, "fixture policy review"
+            )
+            grants = fixture_grants(variant, scratch, report)
+            granted = {**config, "policy": {**config["policy"], **grants}}
+            config_path.write_text(yaml.safe_dump(granted))
+            runtime_command(binary, bound, scratch, env, "bound source")
+            if len(variants) > 1:
+                print(f"{variant}: bound source passed")
         if (home / "runs").exists() and any((home / "runs").iterdir()):
             raise CheckError("static validation unexpectedly created run state")
 
@@ -899,6 +970,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--transist", required=True, type=Path)
     parser.add_argument("--plugins-dir", required=True, type=Path)
     parser.add_argument("--home-base", default="/tmp")
+    parser.add_argument(
+        "--fixture-policy",
+        action="store_true",
+        help="Apply only reviewed synthetic grants inside fresh disposable homes",
+    )
     parser.add_argument("--example", action="append", choices=sorted(EXAMPLES))
     args = parser.parse_args(argv)
     selected = set(args.example) if args.example else EXAMPLES
@@ -929,7 +1005,11 @@ def main(argv: list[str] | None = None) -> int:
             if (examples / name).is_symlink():
                 raise CheckError("symlinked example directory")
             validate_example(
-                examples / name, args.transist, args.plugins_dir, home_base
+                examples / name,
+                args.transist,
+                args.plugins_dir,
+                home_base,
+                fixture_policy=args.fixture_policy,
             )
             print(
                 f"{name}: static source checks passed "

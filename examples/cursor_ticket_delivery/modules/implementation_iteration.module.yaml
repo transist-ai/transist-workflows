@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_implementation_iteration
-version: 0.1.2
+version: 0.2.0
 modules:
   implementation_scan: {path: implementation_scan.module.yaml}
 inputs:
@@ -25,11 +25,13 @@ profiles:
       reasoning_effort: "{{inputs.agent_reasoning_effort}}"
 steps:
   - id: check_working_files
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: implement_plan
+    network: {mode: managed, allow_hosts: [agentn.us.api5.cursor.sh, api2.cursor.sh], allow_ports: [443], tls_required: true}
     uses: process:cursor.cli/exec_task_cli
     profile: author
     prompt_file: prompts/implement_plan.md
@@ -44,6 +46,7 @@ steps:
     control: control.gate.manual
     with: {gate_id: implementation-review, review_documents: [implementation_notes, change_summary_title, pr_body]}
   - id: capture_implementation_decision
+    network: {mode: none}
     uses: process:shell/exec
     gate_decision: {step: review_implementation}
     with:
@@ -58,6 +61,7 @@ steps:
   - id: scan_tst_comments
     module: {ref: implementation_scan, rerun_mode: fresh}
   - id: export_reviewed_implementation
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3

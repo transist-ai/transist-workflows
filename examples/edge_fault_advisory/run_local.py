@@ -16,7 +16,37 @@ import yaml
 
 EXAMPLE = Path(__file__).resolve().parent
 REPO = EXAMPLE.parents[1]
-WORKFLOW = "edge_fault_advisory@0.1.1"
+WORKFLOW = "edge_fault_advisory@0.2.0"
+
+
+def review_policy(workspace: Path) -> dict:
+    """Return the exact Edge fragment for a resolved workspace, without writing it."""
+    grants = [
+        ("secret", "OPENAI_COMPATIBLE_API_KEY", ["read"]),
+        ("filesystem", "run://artifacts", ["create", "write"]),
+        ("filesystem", "run://evidence", ["create", "write"]),
+        ("filesystem", f"workspace://{workspace}", ["list", "read"]),
+        ("network", "https://openrouter.ai:443", ["tunnel"]),
+        ("approval", "edge_fault_advisory/diagnostic-transfer", ["decide"]),
+        ("approval", "edge_fault_advisory/diagnostic-transfer", ["request"]),
+    ]
+    name = "suggested-edge_fault_advisory"
+    return {
+        "schema": "transist.policy_fragment.v1",
+        "workflow_grants": [{"workflow": WORKFLOW, "use": [name]}],
+        "grant_sets": {
+            name: {
+                "capabilities": [
+                    {"capability": kind, "resource": resource, "operations": operations}
+                    for kind, resource, operations in grants
+                ],
+                "plugin_grants": [
+                    {"plugin": "openai.compatible@0.2.0", "actions": ["chat_complete"]},
+                    {"plugin": "shell@0.1.0", "actions": ["read_file"]},
+                ],
+            }
+        },
+    }
 
 
 def manifest(value: str, plugin_id: str, version: str) -> Path:
@@ -120,6 +150,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", type=Path, default=EXAMPLE / "fixtures")
     parser.add_argument("--diagnostic-path", default="diagnostics.txt")
     parser.add_argument(
+        "--reviewed-policy", type=Path, help="Exact reviewed Edge JSON fragment"
+    )
+    parser.add_argument(
         "--execute",
         action="store_true",
         help="Explicitly approve local capture/start, stopping at document review",
@@ -132,33 +165,54 @@ def main(argv: list[str] | None = None) -> int:
         if not binary.is_file() or not os.access(binary, os.X_OK):
             raise ValueError("--transist must select an executable")
         shell = manifest(args.shell_manifest, "shell", "0.1.0")
-        openai = manifest(args.openai_manifest, "openai.compatible", "0.1.1")
+        openai = manifest(args.openai_manifest, "openai.compatible", "0.2.0")
         workspace = args.workspace.expanduser().resolve(strict=True)
         if not workspace.is_dir():
             raise ValueError("--workspace must select an existing directory")
+        fragment = review_policy(workspace)
+        if not args.reviewed_policy:
+            if args.execute:
+                parser.error("--execute requires --reviewed-policy")
+            print(json.dumps(fragment, indent=2))
+            return 0
+        if json.loads(args.reviewed_policy.read_text()) != fragment:
+            parser.error("Expected the exact Edge policy for this workspace")
+        environment = {"PATH": os.environ.get("PATH", os.defpath)}
         version = subprocess.run(
             [str(binary), "--version"],
+            env=environment,
             text=True,
             capture_output=True,
             check=True,
             timeout=15,
         ).stdout.strip()
         if version != "transist 0.2.0":
-            raise ValueError("This example requires the tested Transist 0.2.0 release")
+            raise ValueError("Expected the #128 candidate build")
     except (OSError, ValueError, yaml.YAMLError, subprocess.SubprocessError):
         parser.error("Runtime or exact plugin prerequisite is invalid")
     temp_root = REPO / "tmp"
     if temp_root.is_symlink():
         parser.error("The disposable-home directory must not be a symlink")
     temp_root.mkdir(exist_ok=True)
-    home = Path(tempfile.mkdtemp(prefix="edge-fault-", dir=temp_root)) / "home"
+    scratch = Path(tempfile.mkdtemp(prefix="edge-fault-", dir=temp_root))
+    if scratch.is_relative_to(workspace):
+        scratch.rmdir()
+        parser.error("Choose a workspace separate from disposable storage")
+    home = scratch / "home"
+    user = scratch / "user"
+    user.mkdir(mode=0o700)
+    environment["HOME"] = str(user)
     # Print the location even if installation or readiness fails; never print keys.
     print(f"Disposable home: {home}", flush=True)
-    environment = os.environ.copy()
     execute(binary, home, environment, "home", "init", "--mode", "standalone")
     config_path = home / "config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     config["policy"]["remote_secret_delivery"]["process"] = True
+    config["policy"].update(
+        profile="allowlist",
+        grant_sets=fragment["grant_sets"],
+        workflow_grants=fragment["workflow_grants"],
+    )
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     for plugin in (shell, openai):
         execute(binary, home, environment, "plugins", "install", "--path", str(plugin))
@@ -200,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         str(EXAMPLE / "workflow.yaml"),
         "--approve",
     )
+    environment["OPENAI_COMPATIBLE_API_KEY"] = os.environ["OPENAI_COMPATIBLE_API_KEY"]
     readiness_report(
         execute(
             binary,

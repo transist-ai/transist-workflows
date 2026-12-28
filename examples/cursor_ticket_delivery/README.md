@@ -8,7 +8,14 @@ through remediation, retry and PR review before an explicitly governed merge.”
 
 ## Deterministic explanation and expected result
 
-`cursor_ticket_delivery@0.1.7` fetches Jira/attachments, prepares and reviews an
+`cursor_ticket_delivery@0.3.0` sets `network: {mode: none}` for local work
+in the root and modules. This covers working-file checks, document and
+review processing, local comment scans, candidate fingerprints, verification
+classification and local branch deletion. Fetches remain separate. Scans
+require local Git objects. The project verifier can run repository commands;
+project commands, checkout and commit hooks must work offline.
+
+The workflow fetches Jira/attachments, prepares and reviews an
 OpenSpec plan, implements and reviews changes, verifies alignment, remediates
 failed validation within bounds, and delivers a draft PR. Dedicated Git/GitHub
 actions own staging, commits, push, replies, awareness comments and squash merge.
@@ -25,8 +32,10 @@ two identical actual CLI reports and their portable Step 9 projection. Full JSON
 shows every nested action, gate, document connection, loop bound, authority request
 and pinned asset/contract digest. Model prompts and scripts remain opaque behavior;
 the explanation neither proves readiness nor authorizes execution.
-[The generated snapshot](explanation.snapshot.json) fingerprints the definition
-and portable text; retained evidence contains both full reports and the projection.
+[The candidate snapshot](explanation.snapshot.json) records definition and
+projection hashes from two identical #128 explanations of `0.3.0` with six
+installed plugins. [Historical release evidence](../../docs/compatibility.md)
+covers `0.1.8`, which had 43 blocked process calls under #117.
 
 Expected approved result: reviewed source and `openspec/changes/` deliverables,
 commits on the feature branch, a labeled draft PR, exact per-comment outcomes,
@@ -82,7 +91,9 @@ changes the candidate and blocks commit. The deployment must authorize its exact
 Docker endpoint, configuration, and registry access without bypassing the sandbox.
 The public example grants none of these resources.
 
-- Use Transist `0.2.0` with the typed `run.id` metadata field.
+- Use [#128 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
+  Cursor Agent `2026.12.10-878bda3` fails the CONNECT Host check.
+  Git requires HTTPS remotes. Keep `openspec_backend: cursor`.
   Workflow and module releases are versioned independently; format identifiers remain `v1`.
 - Install exact real `cursor.cli`, `git.cli`, `github.cli`, `jira.rest`, `openspec`
   and `shell` packages into a fresh home. Gate-aware contracts must accept the
@@ -99,10 +110,9 @@ The public example grants none of these resources.
   reasoning-effort fields; workflow conventions do not narrow full workspace authority.
   An operator/reviewer must make the draft ready in GitHub before merge. A
   Transist override does not make a GitHub draft mergeable.
-- Before signing/installing, edit the root's exact fictional Jira host allowlist.
-  Modules inherit the root ceiling; they do not repeat or widen network/workspace
-  authority. Root requests full access to the exact workspace, declared HTTPS/443
-  endpoints and Cursor state writes under `~/.cursor`.
+- Review the fictional Jira host on each Jira invoke before packaging.
+  Only managed invokes request HTTPS/443 tunnels, including cleanup sync.
+  Root requests full workspace access and Cursor state writes under `~/.cursor`.
 
 First validate authored source with installed contracts and representative inputs.
 Then follow [governed use](../../docs/governed-use.md) for administrative packaging,
@@ -157,7 +167,7 @@ in the run inputs JSON) to use a different marker in both stages. The default is
 and matches it literally, ignoring case, after a supported leading comment
 delimiter (for example, `# Review: add a test`). Scan results give source locations
 in the `tst_comments` managed document; that identifier is not a workspace filename.
-Both scans use `git.cli@0.2.0` changed-file scope. A separate `shell/exec` step
+Both scans use `git.cli@0.2.1` changed-file scope. A separate `shell/exec` step
 fetches the configured remote's effective PR base into its tracking ref before
 branch creation and each implementation scan; new feature branches start at that
 ref. The effective base is `pr_base_branch` when set, otherwise `trunk_branch`.
@@ -248,7 +258,7 @@ failure cleanup without contacting providers or launching the installed workflow
 
 ```sh
 "$PYTHON" -B -m unittest discover -s tests -v
-"$PYTHON" -B ../../scripts/check_examples.py --transist "$TRANSIST_BIN" \
+"$PYTHON" -B ../../scripts/check_examples.py --fixture-policy --transist "$TRANSIST_BIN" \
   --plugins-dir "$PLUGINS_DIR" --home-base "$SOURCE_CHECK_BASE" \
   --example cursor_ticket_delivery
 "$PYTHON" -B ../../scripts/check_installed_examples.py --transist "$TRANSIST_BIN" \

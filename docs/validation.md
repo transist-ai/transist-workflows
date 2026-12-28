@@ -2,8 +2,89 @@
 
 ## Acceptance status
 
-**CI runtime:** The macOS jobs download the published Transist `v0.2.0`
-archive and verify its pinned checksum and signature before extraction.
+### Managed network candidate
+
+Use the [unreleased #128 build](compatibility.md) at
+`cc127a654747e5091766f3781ecdb2177af8756b`. The macOS job builds
+the pinned runtime and checks explanations. It fetches the [plugin candidate](https://github.com/transist-ai/transist-plugins/commit/cacb82eba061798e1120ccfbe70209f5957eb1b4)
+by its full commit ID and verifies the checkout and peer helper digest.
+See the [recorded plugin inventory](compatibility.md) for the tested bytes.
+From the repository root, with `requirements-dev.txt` installed:
+
+```sh
+python3 -B scripts/check_network.py --transist /absolute/path/to/transist --list
+python3 -B scripts/check_examples.py --fixture-policy --transist /absolute/path/to/transist \
+  --plugins-dir /absolute/path/to/candidate-plugins
+```
+
+The first command runs only `workflows explain --path ... --home ... --format json`.
+Each call gets a fresh, absent home. No plugin install, probe of a live service,
+authorization or dispatch occurs. The synthetic HTTP allowlist must explain.
+Process and MCP allowlists must return `network_allowlist_unsupported`.
+With `mode: none`, a synthetic managed document read must explain for process
+and fail for HTTP with the process-only binding error.
+The three authoring fixtures must explain with their `none` and `loopback`
+modes. Missing installed pins remain unresolved.
+
+| Source | Previous #117 blockers | Managed now | None | Loopback |
+| --- | ---: | ---: | ---: | ---: |
+| Edge | 1 | 1 | 1 | 0 |
+| Canary | 6 | 6 | 0 | 1 |
+| Cursor | 43 | 35 | 60 | 0 |
+| Hotfix | 30 | 25 | 28 | 0 |
+
+These are expanded invokes across branches, repeated modules and cleanup.
+Static CI pins every path, action and policy, including offline calls.
+Strict checking is the default. The CLI gate compares declared and bound
+`managed_pairs`, status and action paths, and checks Edge's reviewed document
+binding. Explanation requests authority but grants none. The earlier published
+`v0.2.0` checks predate #117's process/MCP allowlist rejection.
+
+The second command stages exact plugins and checks unbound and sample-bound
+source without secrets or dispatch. `--fixture-policy` permits grants only in
+fresh disposable allowlist homes. The checker requires a missing-capability
+failure first, then matches the complete suggestion against `FIXTURE_POLICIES`
+after normalizing only the synthetic workspace and Cursor paths. Review all
+grants before updating a digest. Hotfix checks both `enable_planning: false`
+and `true` from empty grants. Planning adds only `freehand.cli@0.1.2/exec_task`,
+`FREEHAND_API_KEY` read, workspace list/read and `https://api.openai.com:443`
+tunnel authority. For real inputs follow
+[governed use](governed-use.md), including the dry-run limitation.
+
+### Local #128 macOS checks
+
+The snapshot recorder and original local checks used
+`70aafebcec0d6b7a1c01d666df9570710cb659f4`, before the CI-only follow-up.
+
+Managed Jira issue and attachment retrieval passed with the final Jira
+payload. This macOS test used a disposable, offline-only #128 CLI that
+redirected DNS resolution and dialing to a local synthetic TLS peer while
+retaining the actual sandbox and broker. Separate bound checks passed both
+Hotfix planning branches. See the [joint inventory](compatibility.md) for
+the exact reinstalled payloads. These results do not establish live provider
+or external CLI compatibility.
+
+The four original sources passed unbound checks and five bound configurations.
+For each workflow the recorder installed every selected plugin, compared staged
+and installed bytes, verified resolved pins and compared two raw explanations.
+Projection SHA-256 values:
+
+| Workflow | Projection SHA-256 |
+| --- | --- |
+| Edge `0.2.0` | `fedecba4413575544d5e290c6a28803bdaf0f2a4abe724a9567dd9b240d99170` |
+| Canary `0.3.0` | `b762d38de14111f6f0e80ca84137f71fb811cc2fdf965df900515ffdcefc91f9` |
+| Cursor `0.3.0` | `7b15ab31f2f3856d47ee0c163136697292e849e5099b0911044ba7f45b058dcd` |
+| Hotfix `0.3.0` | `b90428a0b094c2aa5a5936abcf24d9d824fb4f2dc3e1555d83a6bd39dfa1efc6` |
+
+Use the following command for isolated unsigned acceptance. It checks the
+original explanations, then runs disposable copies with local peers. It
+does not validate managed transport, governed signing or live credentials.
+
+```sh
+python3 -B scripts/check_installed_examples.py --standalone-only \
+  --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" \
+  --plugins-dir "$PLUGINS_DIR" --fixture-base "$FIXTURE_BASE"
+```
 
 ### Previous Cursor PR gate (`0.1.4`)
 
@@ -45,7 +126,7 @@ Gitleaks, on native macOS ARM64 with the exact public dependencies in
 [compatibility](compatibility.md). Commit/fresh-clone tree and mode parity bind
 those checks to publication; static CI must pass on the public commit.
 
-**DEFERRED, NOT PASSED:** installed examples, installed authoring fixtures,
+**Deferred at the earlier publication:** installed examples, installed authoring fixtures,
 peer-helper identity execution, and a repeat full Linux/native matrix. Known
 pinned-helper Linux `pidfd_open(EINVAL)` and macOS uncertain-ownership/uncertified
 cleanup failures remain follow-up work. Local unpublished dependency repairs are
@@ -64,7 +145,14 @@ invoke providers.
 Both modes use pinned Transist and plugin revisions, synthetic peers and
 disposable homes. Teardown receipts are retained for three days.
 
-## Complete v0.2.0 maintainer gate
+## Complete candidate maintainer gate
+
+For managed dispatch use [Apple Silicon macOS or Linux x86-64 GNU/Alpine
+musl](compatibility.md#managed-dispatch-platforms). Linux ARM64 remains
+part of the historical fixture record only. The [#128 hosted GNU check](https://github.com/transist-ai/transist/actions/runs/52285818627/job/161699252170)
+at `70aafeb` failed at Bubblewrap's `/proc` mount. The `cc127a6` follow-up
+changed CI only. See [#128 checks](https://github.com/transist-ai/transist/pull/128/checks)
+for the follow-up results.
 
 Use isolated Python 3.11 with `PYTHONPATH=''` and `PYTHONNOUSERSITE=1`. Install
 `requirements-dev.txt`; static binaries are ShellCheck 0.11.0, actionlint 1.7.12
@@ -84,7 +172,7 @@ python3 -B scripts/check_static.py
 python3 -B -m unittest discover -s tests -p 'test_*.py'
 python3 -B -m unittest discover -s examples/cursor_ticket_delivery/tests -p 'test_*.py'
 python3 -B -m unittest discover -s examples/hotfix_ticket_delivery/tests -p 'test_*.py'
-python3 -B scripts/check_examples.py --transist "$TRANSIST_BIN" \
+python3 -B scripts/check_examples.py --fixture-policy --transist "$TRANSIST_BIN" \
   --plugins-dir "$PLUGINS_DIR" --home-base "$FIXTURE_BASE"
 python3 -B scripts/check_peer_helper_identity.py --transist "$TRANSIST_BIN" \
   --plugins-dir "$PLUGINS_DIR" --helper-sha256 "$PEER_HELPER_SHA256" \

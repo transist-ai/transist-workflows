@@ -478,6 +478,7 @@ class Fixture:
             step.pop("uses")
             step.pop("with")
             step.update(replacement)
+            step["network"] = {"mode": "none"}
         flow = {
             "schema": original["schema"],
             "id": "hotfix_runtime_regression",

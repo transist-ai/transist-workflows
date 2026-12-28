@@ -13,6 +13,32 @@ import time
 from typing import Iterator
 
 
+def git_environment(remote: str) -> dict[str, str] | None:
+    """Constrain managed Git to the reviewed HTTPS remote without logging URLs."""
+    proxy = os.environ.get("HTTPS_PROXY", "")
+    if not proxy.startswith("http://transist:") or not re.fullmatch(
+        r"[^@]+@127\.0\.0\.1:\d+", proxy.removeprefix("http://transist:")
+    ):
+        return None
+    env = dict(
+        os.environ, GIT_HTTP_PROXY_AUTHMETHOD="basic", GIT_ALLOW_PROTOCOL="https"
+    )
+    for flags in ([], ["--push"]):
+        urls = subprocess.run(
+            ["git", "remote", "get-url", "--all", *flags, remote],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        if not urls or not all(
+            re.fullmatch(r"https://github\.com(?::443)?/[\w.-]+/[\w.-]+/?", url)
+            for url in urls
+        ):
+            raise ValueError("managed Git requires GitHub HTTPS fetch and push URLs")
+    return env
+
+
 @contextmanager
 def fetch_lock(common_dir: Path, timeout: float = 30) -> Iterator[None]:
     """Serialize fetches across worktrees, releasing the lock on process exit."""
@@ -46,10 +72,11 @@ def fetch(remote: str, branch: str, pr_file: str = "") -> None:
         raise ValueError("invalid remote name")
     if not branch or branch.startswith("-"):
         raise ValueError("invalid authorized base branch")
+    env = git_environment(remote)
     source = f"refs/heads/{branch}"
     destination = f"refs/remotes/{remote}/{branch}"
     for ref in (source, destination):
-        subprocess.run(["git", "check-ref-format", ref], check=True)
+        subprocess.run(["git", "check-ref-format", ref], check=True, env=env)
     if pr_file:
         payload = json.loads(Path(pr_file).read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or not isinstance(
@@ -60,12 +87,13 @@ def fetch(remote: str, branch: str, pr_file: str = "") -> None:
         if not isinstance(actual, str) or actual != branch:
             raise ValueError("PR base does not match the authorized base branch")
     remotes = subprocess.run(
-        ["git", "remote"], check=True, capture_output=True, text=True
+        ["git", "remote"], check=True, capture_output=True, text=True, env=env
     ).stdout.splitlines()
     if remote not in remotes:
         raise ValueError("remote is not a configured Git remote")
     common = subprocess.run(
         ["git", "rev-parse", "--git-common-dir"],
+        env=env,
         check=True,
         capture_output=True,
         text=True,
@@ -84,6 +112,9 @@ def fetch(remote: str, branch: str, pr_file: str = "") -> None:
                 f"+{source}:{destination}",
             ],
             check=True,
+            env=env,
+            stdout=subprocess.DEVNULL if env else None,
+            stderr=subprocess.DEVNULL if env else None,
         )
 
 

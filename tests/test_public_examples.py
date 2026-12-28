@@ -39,17 +39,85 @@ class PublicExamplesTests(unittest.TestCase):
                 }
                 self.assertTrue(required.issubset(sample))
 
+    def _offline_modules(self, name: str, extra: set[str]) -> dict[str, str]:
+        """Check the delivery boundary and return versions of narrowed modules."""
+        owner = ROOT / "examples" / name
+        root = checker.load_yaml(owner / "workflow.yaml")
+        helpers = {
+            step["id"]
+            for step in root["steps"]
+            if step.get("network") == {"mode": "none"}
+        }
+        self.assertEqual(
+            helpers,
+            extra
+            | {
+                "initialize_reviewer_context",
+                "create_branch_from_trunk",
+                "create_branch_from_pr_base",
+                "commit_implementation",
+                "check_working_files",
+                "check_working_files_before_commit",
+                "project_attachments",
+                "render_pull_request_header",
+                "export_pull_request_template",
+                "prepare_pull_request_body",
+            },
+        )
+        self.assertEqual(
+            [s["id"] for s in root["cleanup"] if s.get("network") == {"mode": "none"}],
+            ["checkout_trunk_branch", "delete_local_feature_branch"],
+        )
+        modules = owner / "modules"
+        offline = {}
+        for path in modules.glob("*.module.yaml"):
+            doc = checker.load_yaml(path)
+            for step in doc["steps"]:
+                action = step.get("uses")
+                local = action in {
+                    "process:git.cli/scan_instruction_comments",
+                    "process:git.cli/commit_worktree",
+                    "process:github.cli/pr_prepare_review_context",
+                }
+                if action == "process:shell/exec":
+                    local = step["id"] not in {
+                        "fetch_base",
+                        "fetch_pr_scan_base",
+                    }
+                with self.subTest(module=path.name, step=step["id"]):
+                    self.assertEqual(
+                        step.get("network", {}).get("mode"),
+                        "none" if local else "managed" if action else None,
+                    )
+                if local:
+                    offline[path.name.split(".")[0]] = doc["version"]
+        return offline
+
+    def test_hotfix_offline_helpers(self) -> None:
+        """Check local helpers and keep fetches separate."""
+        self.assertEqual(
+            self._offline_modules("hotfix_ticket_delivery", set()),
+            {
+                "implementation": "0.1.1",
+                "implementation_iteration": "0.2.0",
+                "implementation_scan": "0.2.0",
+                "pr_review_changes": "0.2.0",
+                "pr_review_cycle": "0.2.0",
+            },
+        )
+
     def test_canary_prompt_and_participants(self) -> None:
         """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.2.3")
-        self.assertEqual(document["plugins"]["anthropic"], "0.1.1")
+        self.assertEqual(document["version"], "0.3.0")
+        self.assertEqual(document["plugins"]["anthropic"], "0.2.0")
+        self.assertEqual(document["plugins"]["openai.compatible"], "0.2.0")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["cursor.cli"], "0.1.1")
-        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.1")
+        self.assertEqual(document["plugins"]["freehand.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["opencode.cli"], "0.1.1")
-        self.assertEqual(document["network"]["mode"], "none")
+        self.assertNotIn("network", document)
         self.assertEqual(document["workspace"]["access"], "read_only")
         prompt = (example / "prompt.md").read_text().strip()
         steps = document["steps"]
@@ -110,7 +178,7 @@ class PublicExamplesTests(unittest.TestCase):
     def test_edge_completion_token_budget(self) -> None:
         """The advisory forwards its explicit completion-token budget unchanged."""
         flow = checker.load_yaml(ROOT / "examples/edge_fault_advisory/workflow.yaml")
-        self.assertEqual(flow["version"], "0.1.1")
+        self.assertEqual(flow["version"], "0.2.0")
         step = next(step for step in flow["steps"] if step["id"] == "advise")
         self.assertEqual(step["with"]["max_completion_tokens"], 512)
         self.assertNotIn("max_tokens", step["with"])
@@ -210,14 +278,41 @@ class PublicExamplesTests(unittest.TestCase):
         )
         self.assertNotIn("scan_tst_comments", str(canary))
 
+    def test_cursor_offline_helpers(self) -> None:
+        """Check local helpers and keep the project verifier and fetches separate."""
+        offline = self._offline_modules(
+            "cursor_ticket_delivery",
+            {
+                "validate_jira_attachment_context_max_bytes",
+                "require_verified_candidate",
+                "check_reviewer_context",
+            },
+        )
+        self.assertEqual(
+            offline,
+            {
+                "implementation": "0.1.1",
+                "implementation_iteration": "0.2.0",
+                "implementation_scan": "0.2.0",
+                "plan_review": "0.2.0",
+                "pr_review_changes": "0.2.0",
+                "pr_review_cycle": "0.2.0",
+                "project_verifier": "0.2.0",
+                "validation_remediation_iteration": "0.1.3",
+                "verify_candidate": "0.2.0",
+            },
+        )
+
     def test_delivery_guards_and_scanner_copies(self) -> None:
         """Generation and each all-changes commit recheck operational storage."""
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            expected = "0.1.7" if name == "cursor_ticket_delivery" else "0.2.3"
-            self.assertEqual(root["version"], expected)
-            self.assertEqual(root["plugins"]["git.cli"], "0.2.0")
+            self.assertEqual(root["version"], "0.3.0")
+            self.assertEqual(root["plugins"]["git.cli"], "0.2.1")
+            self.assertEqual(root["plugins"]["jira.rest"], "0.2.0")
+            if name == "hotfix_ticket_delivery":
+                self.assertEqual(root["plugins"]["freehand.cli"], "0.1.2")
             marker = root["inputs"]["comment_marker"]
             self.assertEqual(marker["type"], "string")
             self.assertEqual(marker["default"], "tst:")

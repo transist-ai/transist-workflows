@@ -1,7 +1,7 @@
 schema: transist.flow.v1
 id: cursor_ticket_delivery
-version: 0.1.7
-plugins: {cursor.cli: 0.1.1, git.cli: 0.2.0, github.cli: 0.1.0, jira.rest: 0.1.0, openspec: 0.1.1, shell: 0.1.0}
+version: 0.3.0
+plugins: {cursor.cli: 0.1.1, git.cli: 0.2.1, github.cli: 0.1.0, jira.rest: 0.2.0, openspec: 0.1.1, shell: 0.1.0}
 modules:
   implementation_loop: {path: modules/implementation.module.yaml}
   plan_review: {path: modules/plan_review.module.yaml}
@@ -9,12 +9,6 @@ modules:
   validation_remediation: {path: modules/validation_remediation.module.yaml}
   verify_candidate: {path: modules/verify_candidate.module.yaml}
   project_verifier: {path: modules/project_verifier.module.yaml}
-network:
-  mode: allowlist
-  allow_hosts: [agentn.us.api5.cursor.sh, api.github.com, api.githubcopilot.com, api2.cursor.sh, github.com, example.atlassian.net]
-  allow_ports: [443]
-  tls_required: true
-  max_redirects: 5
 workspace: {path: "{{inputs.repo_path}}", access: full}
 filesystem_policy:
   write_allow_paths: [~/.cursor]
@@ -120,16 +114,19 @@ inputs:
   jira_attachment_context_max_bytes: {type: number, default: 131072, description: Maximum encoded Jira attachment context in bytes (integer from 1 to 262144).}
 steps:
   - id: validate_jira_attachment_context_max_bytes
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/project_attachments.py, --validate-limit, "{{inputs.jira_attachment_context_max_bytes}}"]
   - id: initialize_reviewer_context
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://modules/scripts/reviewer_context.py, init, --file, {$document: reviewer_context, access: write}]
   - id: check_working_files
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
@@ -137,6 +134,7 @@ steps:
   - id: check_verification_readiness
     module: {ref: project_verifier, inputs: {phase: readiness}}
   - id: fetch_jira_issue
+    network: {mode: managed, allow_hosts: [example.atlassian.net], allow_ports: [443], tls_required: true}
     uses: process:jira.rest/get_issue
     with:
       output_mode: compact
@@ -145,6 +143,7 @@ steps:
       output_file: {$document: jira_issue, access: write}
       secret_refs: [JIRA_AUTH_HEADER]
   - id: download_jira_attachments
+    network: {mode: managed, allow_hosts: [example.atlassian.net], allow_ports: [443], tls_required: true}
     uses: process:jira.rest/download_attachments
     with:
       output_mode: compact
@@ -156,14 +155,17 @@ steps:
       max_bytes: "{{inputs.attachment_max_bytes}}"
       secret_refs: [JIRA_AUTH_HEADER]
   - id: project_attachments
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/project_attachments.py, {$document: attachments, access: read}, {$document: attachment_context, access: write}, "{{inputs.jira_attachment_context_max_bytes}}"]
   - id: set_jira_in_progress
+    network: {mode: managed, allow_hosts: [example.atlassian.net], allow_ports: [443], tls_required: true}
     uses: process:jira.rest/transition_issue
     with: {output_mode: compact, issue_key: "{{inputs.jira_ticket_id}}", site_url: "{{inputs.jira_site_url}}", status_name: "{{inputs.in_progress_status}}", secret_refs: [JIRA_AUTH_HEADER]}
   - id: sync_trunk_before_branch
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:shell/exec
     with:
       command: python3
@@ -175,9 +177,11 @@ steps:
       then: [{ref: create_branch_from_trunk}]
       else: [{ref: create_branch_from_pr_base}]
   - id: create_branch_from_trunk
+    network: {mode: none}
     uses: process:git.cli/ensure_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", start_point: "refs/remotes/{{inputs.git_remote}}/{{inputs.trunk_branch}}"}
   - id: create_branch_from_pr_base
+    network: {mode: none}
     uses: process:git.cli/ensure_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", start_point: "refs/remotes/{{inputs.git_remote}}/{{inputs.pr_base_branch}}"}
   - id: plan_loop
@@ -187,6 +191,7 @@ steps:
       ref: implementation_loop
       inputs: {stage_model: "{{inputs.implementation_model}}"}
   - id: check_reviewer_context
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
@@ -201,16 +206,19 @@ steps:
   - id: validation_remediation_loop
     module: {ref: validation_remediation}
   - id: check_working_files_before_commit
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://modules/scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: require_verified_candidate
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://modules/scripts/managed_verification.py, commit, "{{inputs.verification_profile}}", "{{inputs.repo_path}}", source://modules/scripts/candidate_fingerprint.py, --expected, {$document: verification_candidate, access: read}, --receipt, {$document: verified_candidate, access: read}]
   - id: commit_implementation
+    network: {mode: none}
     uses: process:git.cli/commit_worktree
     with:
       output_mode: compact
@@ -219,19 +227,23 @@ steps:
       add_all: true
       allow_no_changes: true
   - id: push_branch
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     uses: process:git.cli/push_current_branch
     with: {output_mode: compact, remote: "{{inputs.git_remote}}", set_upstream: true}
   - id: render_pull_request_header
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/render_pr_body_header.py, --jira-ticket-id, "{{inputs.jira_ticket_id}}", --jira-site-url, "{{inputs.jira_site_url}}", --output-file, {$document: pr_body_header, access: write}]
   - id: export_pull_request_template
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/export_pull_request_template.py, --repo-path, "{{inputs.repo_path}}", --output-file, {$document: pull_request_template, access: write}]
   - id: draft_pull_request_body
+    network: {mode: managed, allow_hosts: [agentn.us.api5.cursor.sh, api2.cursor.sh], allow_ports: [443], tls_required: true}
     uses: process:cursor.cli/exec_task_cli
     profile: author
     prompt_file: prompts/draft_pr_body.md
@@ -240,6 +252,7 @@ steps:
       context_files: [{$document: jira_issue, access: read}, {$document: approved_plan, access: read}, {$document: pr_body_header, access: read}, {$document: approved_pr_body, access: read}, {$document: pull_request_template, access: read}]
       response_file: {$document: pr_body_prepared, access: write}
   - id: prepare_pull_request_body
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: bash
@@ -251,6 +264,7 @@ steps:
       then: [{ref: open_pull_request_on_trunk}]
       else: [{ref: open_pull_request_on_configured_base}]
   - id: open_pull_request_on_trunk
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_create
     with:
       output_mode: compact
@@ -262,6 +276,7 @@ steps:
       draft: true
       output_file: {$document: pr, access: write}
   - id: open_pull_request_on_configured_base
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_create
     with:
       output_mode: compact
@@ -273,6 +288,7 @@ steps:
       draft: true
       output_file: {$document: pr, access: write}
   - id: set_jira_under_review
+    network: {mode: managed, allow_hosts: [example.atlassian.net], allow_ports: [443], tls_required: true}
     uses: process:jira.rest/transition_issue
     with: {output_mode: compact, issue_key: "{{inputs.jira_ticket_id}}", site_url: "{{inputs.jira_site_url}}", status_name: "{{inputs.under_review_status}}", secret_refs: [JIRA_AUTH_HEADER]}
   - id: pr_review_loop
@@ -283,22 +299,27 @@ steps:
       gate_id: merge-approval
       review_documents: [pr, pr_approvals, pr_mergeability, validation_report]
   - id: merge_pull_request
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_merge
     with: {output_mode: compact, method: squash, delete_remote_branch: true, output_file: {$document: pr, access: write}}
   - id: set_jira_done
+    network: {mode: managed, allow_hosts: [example.atlassian.net], allow_ports: [443], tls_required: true}
     uses: process:jira.rest/transition_issue
     with: {output_mode: compact, issue_key: "{{inputs.jira_ticket_id}}", site_url: "{{inputs.jira_site_url}}", status_name: "{{inputs.done_status}}", secret_refs: [JIRA_AUTH_HEADER]}
   - {id: finish, control: control.finish}
 cleanup:
   - id: sync_trunk_branch
+    network: {mode: managed, allow_hosts: [github.com], allow_ports: [443], tls_required: true}
     when: [success]
     uses: process:git.cli/sync_branch_from_pr
     with: {output_mode: compact, remote: "{{inputs.git_remote}}", pr_file: {$document: pr, access: read}}
   - id: checkout_trunk_branch
+    network: {mode: none}
     when: [success]
     uses: process:git.cli/checkout_branch
     with: {output_mode: compact, name: "{{inputs.trunk_branch}}"}
   - id: delete_local_feature_branch
+    network: {mode: none}
     when: [success]
     uses: process:git.cli/delete_branch
     with: {output_mode: compact, name: "{{inputs.branch_name}}", default_name: "{{inputs.jira_ticket_id}}", force: true, allow_missing: true}

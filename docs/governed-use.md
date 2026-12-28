@@ -4,6 +4,14 @@ These examples ship unsigned source. A standalone home is appropriate for
 explicit local evaluation; it is not a substitute for governed policy or trust.
 Never put credentials, signing keys or operational inputs in an example package.
 
+**Candidate prerequisite:** use [#128 on a supported host](compatibility.md#managed-dispatch-platforms)
+and [compatible clients](compatibility.md#client-prerequisites).
+Leave home and workflow network defaults unset. Set `policy.profile: allowlist`
+and review each exact `https://host:443` network resource with `[tunnel]`.
+Plugin grants or `connect`/`redirect` do not authorize a tunnel. `--local-only`
+rejects managed invokes. Review workspace, secret delivery, gates and exact
+plugin actions separately for the selected workflow version and inputs.
+
 ## Prepare source
 
 Read the example's README and customize its inputs and exact endpoint allowlists.
@@ -49,7 +57,7 @@ reverse Git mutations or external Jira/GitHub effects.
   review. Export approved handoffs explicitly inside that scope.
 
 See the runtime's
-[workflow schema](https://github.com/transist-ai/transist/blob/c38db26a72b3451e7069c86752ad2e7028fe7d72/docs/public/reference/workflow-schema.md)
+[#128 workflow schema](https://github.com/transist-ai/transist/blob/cc127a654747e5091766f3781ecdb2177af8756b/docs/public/reference/workflow-schema.md)
 for the complete contract. Operational intermediates stay in managed documents;
 source and OpenSpec deliverables stay in Git. Never add ignore rules as a storage
 workaround.
@@ -81,7 +89,7 @@ version below is an example; use the selected workflow's actual version througho
 
 ```sh
 transist-admin workflow package /path/to/example/workflow.yaml \
-  --version 0.1.0 \
+  --version "$WORKFLOW_VERSION" \
   --private-key-file /path/to/administrator-key \
   --output /path/to/new-package
 ```
@@ -99,14 +107,19 @@ input keys with reviewed operational values and no credentials.
 "$TRANSIST_BIN" workflows install --package /path/to/new-package --home "$TRANSIST_HOME"
 "$TRANSIST_BIN" workflows check ID@VERSION \
   --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
-"$TRANSIST_BIN" workflows authorize ID@VERSION \
-  --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
-"$TRANSIST_BIN" workflows check ID@VERSION \
+# After explicit operator review and installation of exact grants:
+"$TRANSIST_BIN" workflows check ID@VERSION --live \
   --inputs-file /path/to/local-inputs.json --output /path/to/readiness.json --home "$TRANSIST_HOME"
 ```
 
-Authorize only after readiness failures are exclusively the exact missing
-capabilities. Fix schema, dependency, trust and input failures first. Installation
+Bound `workflows check --path` reports `managed_egress_policy_required`
+without enforcement and `capability_not_granted` for missing grants.
+Inspect `report.policy_suggestion` as a proposal. Apply only reviewed exact
+policy or a `transist.policy_fragment.v1` binding through the operator's home
+configuration. On this commit installed `workflows authorize --dry-run` can
+block on `secret_value: not_evaluated` for managed `secret_refs` even with
+credentials. Use live readiness after grants; never bypass the document gate.
+Fix schema, dependency, trust and input failures first. Installation
 does not grant authority, import roots, bind inputs or create a run.
 
 Execution is a separate, deliberate decision after successful readiness:
@@ -140,12 +153,12 @@ In the runtime home, grant the reviewer access to the exact installed version:
 
 ```sh
 "$TRANSIST_BIN" approvers register reviewer --display "Release reviewer" --public-key reviewer.pub
-"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.1.7 \
+"$TRANSIST_BIN" approvers grant reviewer --workflow cursor_ticket_delivery@0.3.0 \
   --gate merge-approval --all-decisions
 "$TRANSIST_BIN" runs gate request RUN_ID merge-approval --output request.json
 ```
 
-For Hotfix, use `hotfix_ticket_delivery@0.2.3`. Transfer the exact reviewed
+For Hotfix, use `hotfix_ticket_delivery@0.3.0`. Transfer the exact reviewed
 documents and `request.json` to the signing machine. Verify the documents against
 the request and use the digest shown by the trusted runtime console:
 

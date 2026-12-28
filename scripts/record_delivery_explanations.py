@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Retain deterministic real-CLI delivery explanation snapshots without execution.
+"""Retain deterministic real-CLI catalog explanation snapshots without execution.
 
 Output stays in fresh fixture storage for review. Updating published snapshots is
 a separate source edit; this command never overwrites an immutable installation.
@@ -11,9 +11,8 @@ import json
 from pathlib import Path
 
 from check_installed_examples import Driver, ROOT, executable, require
+from check_public_snapshot import EXAMPLES
 from explanation_snapshot import render
-
-EXAMPLES = ("hotfix_ticket_delivery", "cursor_ticket_delivery")
 
 
 def main() -> None:
@@ -24,7 +23,7 @@ def main() -> None:
     parser.add_argument("--fixture-base", type=Path, required=True)
     args = parser.parse_args()
     executable(args.transist, "transist")
-    for example in EXAMPLES:
+    for example in sorted(EXAMPLES):
         driver = Driver(
             args.transist, args.plugins_dir, args.fixture_base, "explain-" + example
         )
@@ -37,12 +36,20 @@ def main() -> None:
             ]
             require(
                 reports[0] == reports[1],
-                "delivery CLI explanation is not deterministic",
+                "CLI explanation is not deterministic",
             )
-            projection = render(json.loads(reports[0]))
+            report = json.loads(reports[0])
+            projection = render(report)
             (driver.root / "explanation.json").write_text(reports[0])
             (driver.root / "explanation.txt").write_text(projection)
-            report = json.loads(reports[0])
+            require(
+                report["pins"]
+                and all(
+                    pin["status"] == "resolved" and pin["sha256"]
+                    for pin in report["pins"].values()
+                ),
+                "unresolved plugin contract",
+            )
             snapshot = {
                 "workflow": report["workflow"]["id"],
                 "version": report["workflow"]["version"],
@@ -51,9 +58,10 @@ def main() -> None:
                 "projection": "scripts/explanation_snapshot.py",
                 "reports_compared": 2,
             }
-            (driver.root / "explanation.snapshot.json").write_text(
-                json.dumps(snapshot, indent=2) + "\n"
-            )
+            if example.endswith("_delivery"):
+                (driver.root / "explanation.snapshot.json").write_text(
+                    json.dumps(snapshot, indent=2) + "\n"
+                )
             print(
                 example
                 + " projection_sha256="

@@ -1,9 +1,9 @@
 schema: transist.flow.v1
 id: diagnostic_advisory
-version: 0.1.0
+version: 0.2.0
 plugins:
   shell: 0.1.0
-  openai.compatible: 0.1.1
+  openai.compatible: 0.2.0
 inputs:
   workspace_path: {type: string, required: true}
   model: {type: string, required: true}
@@ -11,12 +11,12 @@ inputs:
 workspace:
   path: "{{inputs.workspace_path}}"
   access: read_only
-network: {mode: none}
 documents:
   diagnostic: {kind: file, max_bytes: 65536}
   response: {kind: file, max_bytes: 65536}
 steps:
   - id: capture
+    network: {mode: none}
     uses: process:shell/read_file
     with:
       path: "{{inputs.source_path}}"

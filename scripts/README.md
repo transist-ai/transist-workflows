@@ -6,7 +6,7 @@ Install `requirements-dev.txt` in a disposable Python environment (Python 3.10+)
 python scripts/check_public_snapshot.py
 python scripts/check_public_snapshot.py --list
 python -m unittest discover -s tests
-python scripts/check_examples.py --transist /absolute/path/to/transist --plugins-dir /absolute/path/to/public-plugin-checkout --home-base /tmp
+python scripts/check_examples.py --fixture-policy --transist /absolute/path/to/transist --plugins-dir /absolute/path/to/public-plugin-checkout --home-base /tmp
 ```
 
 Run example helper tests separately, where supplied:
@@ -27,14 +27,16 @@ scripts, tests, and four example trees can enter the reviewed snapshot. Relative
 Markdown links must resolve to files or directories represented in that snapshot.
 The gate is a content review aid, not proof that arbitrary secrets are absent.
 
-The example checker requires **Transist `0.2.0`** and exact plugin versions from
+The example checker requires **unreleased #128** and exact plugin versions from
 `plugins/<id>/plugin.yaml` in the explicit public checkout. It checks every
 declared module, assets, metadata, conflicting pins and duplicate IDs.
 Control expressions reject unsupported word-form `and`/`or` operators; use
 `&&`/`||` instead. Quoted values and dotted reference names are unaffected. Genuine
 runtime source checks validate graph/action schemas, first unbound, then with
 published sample inputs adjusted to synthetic workspaces. Each example gets its
-own disposable standalone home and user/config/temp directories. No credentials
+own disposable standalone home and user/config/temp directories. Explicit
+`--fixture-policy` permits only [reviewed synthetic grants](../docs/validation.md#managed-network-candidate).
+No credentials
 are inherited or fabricated. It never invokes agents, adapters, Transist signing,
 installed-workflow readiness probes, or execution commands. Source files remain
 read-only; only newly created disposable directories are removed on exit.
@@ -121,7 +123,7 @@ Existing checker arguments `--transist`, `--plugins-dir`, `--home-base` and
 repeatable `--example` work (`--home-base` aliases `--fixture-base`). Explicit
 matching runtime/admin binaries and an existing absolute fixture base are required;
 `--transist-bin` and `--transist-admin` are binary-argument aliases. Version checks
-require `0.2.0`, while printed binary digests and the verified release record
+require `0.2.0`, while printed binary digests and the #128 build record
 identify the binaries used. Delivery sign-off tests use the matching admin binary
 and disposable publisher and reviewer keys. The keys are created outside the
 fixture runtime home and deleted when the fixture closes.
@@ -131,13 +133,21 @@ Repeated selectors run once; unknown/missing runners and failed scenarios return
 nonzero. `--list` reports inventory only, never execution success. During Step 10
 both delivery examples were selected separately. Current acceptance is recorded in
 [validation](../docs/validation.md). The required **unfiltered** command covers all
-four examples plus all three authoring fixtures on both native platforms. To run
+four examples plus all three authoring fixtures. For #128, see the
+[managed dispatch platforms](../docs/compatibility.md#managed-dispatch-platforms);
+historical Linux ARM64 fixtures do not establish managed support. To run
 the full gate, omit every `--example` selector from the command above. Selected runs
 remain useful diagnostics but cannot substitute for that inventory.
 
 Run just the merge sign-off scenarios with `--signoff-only`. Add
 `--example cursor_ticket_delivery` or `--example hotfix_ticket_delivery` to select
 one workflow. The unfiltered run includes the sign-off scenarios for both.
+
+For key-free validation, use `--standalone-only` without `--example`.
+It runs all four examples and the three authoring fixtures, including the
+standalone sign-off skip assertions. It checks the admin binary version but
+never creates keys or signs packages. Governed sign-off remains a separate
+requirement for full acceptance.
 
 Use `--example cursor_ticket_delivery --attachment-context-only` to run the
 default, overflow, and override attachment scenarios. The unfiltered run
@@ -182,8 +192,10 @@ receipts and fake-provider observations remain below the selected base. No user
 credentials/configuration are inherited. External CLI executables are fake;
 OpenAI-compatible and native Anthropic wire calls use local HTTP servers. Plugin
 APP handlers, schemas, parsers, staging, sandbox, usage and subprocess cleanup are
-real. Fixture workflow copies narrow CLI networking to none and redirect only
-native HTTP to an exact loopback port; authored endpoint scopes remain explicit.
+real. Canary fixture copies use `none` for fake CLIs and an exact loopback
+port for native HTTP. Delivery copies use that fixture's loopback listener
+for remote services, the verifier and the Git staging observer. Local Git
+queries, checkout and scans run without contacting the observer.
 No package is overwritten and no existing home is reused. Delivery fixtures use
 actual complete root/module/action graphs and captured helpers. Fixture identity,
 networking and the explicit Linux tool-only grant below change in copied
@@ -276,7 +288,7 @@ Malformed/unknown step/variable references and a missing script fail genuine
 source validation. Runtime Step 5's request/history-tampering matrix remains the
 runtime's regression coverage; this does not duplicate its full suite.
 
-Canary coverage: two installed runs of all five existing participants, exact fake
+Canary coverage: two installed runs of all seven participants, exact fake
 responses, compact output, invocation-only history and supported byte budgets,
 usage where supported, and an unchanged workspace. Missing tools, fake-provider
 prerequisites, schema failures or missing selected source fail; no skip is a pass.
@@ -287,6 +299,9 @@ check in `explanation.snapshot.json` with definition/projection fingerprints;
 full JSON and text stay in retained evidence. All use `explanation_snapshot.py`
 on actual CLI reports. Checks explain original source against real installed
 contracts twice, require identical JSON, and compare text or its recorded digest.
+To record all four in fresh storage, run
+`python -B scripts/record_delivery_explanations.py --transist "$TRANSIST_BIN" --plugins-dir "$PLUGINS_DIR" --fixture-base "$FIXTURE_BASE"`.
+Review the retained files before copying the two texts and two JSON snapshots.
 Reproduce a portable snapshot with:
 
 ```sh
@@ -324,7 +339,7 @@ selected-example results remain recorded in Steps 9–11; current acceptance is 
 Delivery-owned `check_working_files.py` guards reject tracked or otherwise
 stageable legacy operational files before generation and commits. Managed
 documents live outside Git and require no exclusions. Guards never edit ignores.
-The delivery scans use `git.cli@0.2.0` changed-file scope: the freshly fetched
+The delivery scans use `git.cli@0.2.1` changed-file scope: the freshly fetched
 effective PR base for implementation, or the managed PR base and configured
 remote for PR review. Separate shell plugin steps fetch only the declared trunk or
 explicitly authorized PR base; mismatches fail before fetch and scanning is offline.

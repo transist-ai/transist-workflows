@@ -4,8 +4,9 @@ Self-contained example workflows for the [Transist runtime](https://github.com/t
 These are reviewed **authored sources**, not a signed workflow distribution.
 Examples use Apache-2.0; the runtime is a separate MPL-2.0 project.
 
-**Experimental source catalog.** The delivery workflows target Transist
-`0.2.0`. See [validation](docs/validation.md) for the acceptance status.
+**Unreleased managed-network candidate.** All four examples require
+[runtime #128 and matching plugins](docs/compatibility.md). The published
+`v0.2.0` archive cannot validate them. See [validation](docs/validation.md).
 Workflows and modules use independent versions. This repository does not publish
 GitHub Releases; use a commit SHA to select an exact source snapshot. See
 [catalog maintenance](docs/publication.md).
@@ -80,7 +81,7 @@ Use fresh disposable homes; historical signed packages do not validate these byt
 
 ## Setup and compatibility
 
-Use **Transist `0.2.0`** and the matching admin binary. Plugin releases and pins
+Use the **#128 build** and the matching admin binary. Plugin releases and pins
 are independent; use the exact versions declared by each workflow. In governed
 mode, Cursor and Hotfix require signed approval before merge. In standalone
 mode they record a sign-off skip and continue.
@@ -98,7 +99,7 @@ python3 -m venv .venv
 To validate source without running examples:
 
 ```sh
-.venv/bin/python scripts/check_examples.py \
+.venv/bin/python scripts/check_examples.py --fixture-policy \
   --transist /absolute/path/to/transist \
   --plugins-dir /absolute/path/to/transist-plugins \
   --home-base "$PWD/tmp" \
@@ -112,7 +113,8 @@ readiness. Plugin source lives in the separate
 inside these examples.
 
 For actual use, follow the individual README. Standalone homes accept unsigned
-source and have permissive policy. For signed, explicitly authorized delivery,
+source, but managed tunnels still require allowlist enforcement and exact
+grants. For signed, explicitly authorized delivery,
 follow [governed use](docs/governed-use.md). Installation, readiness, authority,
 and execution are separate operations.
 

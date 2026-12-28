@@ -773,13 +773,15 @@ def edge(binary: Path, plugins: Path, base: Path) -> None:
     try:
         driver.install_plugins(workflow)
         driver.explanation(workflow)
-        source_regressions(driver, original)
         with provider() as server, driver.peers([server]):
             flow = copy.deepcopy(original)
             advise = flow["steps"][-1]
             advise["network"] = local_network(server.server_port)
             advise["with"]["base_url"] = f"http://127.0.0.1:{server.server_port}/v1"
             flow["steps"][1]["with"]["destination"] = advise["with"]["base_url"]
+            # Use the same bound loopback control for positive and negative
+            # compiler cases so missing tunnel grants cannot mask a bad selector.
+            source_regressions(driver, flow)
             reference = driver.install_flow(flow, "edge_fixture")
             inputs = {
                 "workspace_path": str(driver.workspace),
@@ -1086,6 +1088,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true")
     focused = parser.add_mutually_exclusive_group()
     focused.add_argument(
+        "--standalone-only",
+        action="store_true",
+        help="Run the unsigned inventory without creating keys or governed packages",
+    )
+    focused.add_argument(
         "--retry-only",
         action="store_true",
         help="Run only the Cursor verification retry PR check",
@@ -1168,7 +1175,7 @@ def main(argv: list[str] | None = None) -> int:
                         args.plugins_dir,
                         base.resolve(),
                         name,
-                        signoff_admin=admin,
+                        signoff_admin=None if args.standalone_only else admin,
                     )
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
@@ -1178,7 +1185,12 @@ def main(argv: list[str] | None = None) -> int:
             from check_authoring_fixtures import run_all
 
             run_all(binary, args.plugins_dir, base.resolve())
-        print(f"RESULT {len(selected)} installed examples passed; zero skips")
+        scope = (
+            "standalone only; governed sign-off excluded"
+            if args.standalone_only
+            else "selected inventory"
+        )
+        print(f"RESULT {len(selected)} installed examples passed; {scope}; zero skips")
         return 0
     except Exception as error:
         message = str(error) if isinstance(error, CheckError) else type(error).__name__

@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_plan_review_loop
-version: 0.1.1
+version: 0.2.0
 profiles:
   plan:
     uses: process:openspec/generate_plan
@@ -23,17 +23,20 @@ steps:
       max_iters: 5
       max_duration: 8h
   - id: check_working_files
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: capture_prior_plan_decision
+    network: {mode: none}
     uses: process:shell/exec
     gate_decision: {step: review_plan}
     with:
       command: python3
       args: [source://scripts/reviewer_context.py, capture, --file, {$document: reviewer_context, access: update}]
   - id: generate_plan
+    network: {mode: managed, allow_hosts: [agentn.us.api5.cursor.sh, api2.cursor.sh], allow_ports: [443], tls_required: true}
     uses: process:openspec/generate_plan
     profile: plan
     gate_decision: {step: review_plan}
@@ -48,17 +51,20 @@ steps:
     control: control.gate.manual
     with: {gate_id: plan-review, review_documents: [plan, openspec_change]}
   - id: capture_plan_approval
+    network: {mode: none}
     uses: process:shell/exec
     gate_decision: {step: review_plan}
     with:
       command: python3
       args: [source://scripts/reviewer_context.py, capture, --file, {$document: reviewer_context, access: update}]
   - id: export_reviewed_plan
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/reviewed_copy.py, {$document: plan, access: read, reviewed_by: review_plan}, {$document: approved_plan, access: write}, {$document: openspec_change, access: read, reviewed_by: review_plan}, {$document: approved_change, access: write}]
   - id: relocate_plan_md
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3

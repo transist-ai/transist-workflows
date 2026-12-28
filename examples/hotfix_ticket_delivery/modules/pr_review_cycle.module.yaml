@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_pr_review_cycle
-version: 0.1.0
+version: 0.2.0
 modules:
   review_changes_flow: {path: pr_review_changes.module.yaml}
 outputs:
@@ -9,17 +9,21 @@ outputs:
   merge_ready: "{{steps.check_pr_exit_mergeability.out.merge_ready}}"
 steps:
   - id: check_working_files
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: inspect_pr_comments
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_unresolved_comments
     with: {output_mode: compact, include_pr_conversation_comments: true, output_file: {$document: review_comments_raw, access: update}}
   - id: inspect_pr_state
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_view
     with: {output_mode: compact, output_file: {$document: pr, access: write}}
   - id: prepare_pending_review_comments
+    network: {mode: none}
     uses: process:github.cli/pr_prepare_review_context
     with:
       output_mode: compact
@@ -27,9 +31,11 @@ steps:
       pr_file: {$document: pr, access: read}
       output_file: {$document: review_comments, access: write}
   - id: check_pr_exit_approvals
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_check_approvals
     with: {output_mode: compact, required_approvals: "{{inputs.required_pr_approvals}}", soft_fail: true, output_file: {$document: pr_approvals, access: write}}
   - id: check_pr_exit_mergeability
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_check_mergeability
     with: {output_mode: compact, output_file: {$document: pr_mergeability, access: write}}
   - id: should_pause_for_review
@@ -46,6 +52,7 @@ steps:
         conditions: {items: [Automated PR exit checks did not pass.]}
         decisions: {approve: [Exit despite unmet checks.], request_changes: Run one remediation cycle., reject: Stop the run.}
   - id: capture_review_cycle_decision
+    network: {mode: none}
     uses: process:shell/exec
     gate_decision: {step: review_cycle_decision}
     with:
@@ -57,17 +64,21 @@ steps:
       guard: 'steps.review_cycle_decision.out.decision == "request_changes"'
       then: [{ref: check_working_files_before_refresh}, {ref: refresh_pr_comments}, {ref: refresh_pr_state}, {ref: merge_pending_review_comments}, {ref: write_operator_feedback}]
   - id: check_working_files_before_refresh
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3
       args: [source://scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: refresh_pr_comments
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_unresolved_comments
     with: {output_mode: compact, include_pr_conversation_comments: true, output_file: {$document: review_comments_raw, access: update}}
   - id: refresh_pr_state
+    network: {mode: managed, allow_hosts: [api.github.com], allow_ports: [443], tls_required: true}
     uses: process:github.cli/pr_view
     with: {output_mode: compact, output_file: {$document: pr, access: write}}
   - id: merge_pending_review_comments
+    network: {mode: none}
     uses: process:github.cli/pr_prepare_review_context
     with:
       output_mode: compact
@@ -76,6 +87,7 @@ steps:
       pr_file: {$document: pr, access: read}
       output_file: {$document: review_comments, access: write}
   - id: write_operator_feedback
+    network: {mode: none}
     uses: process:shell/exec
     gate_decision: {step: review_cycle_decision}
     with:

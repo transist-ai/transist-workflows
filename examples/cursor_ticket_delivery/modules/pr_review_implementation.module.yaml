@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_pr_review_implementation
-version: 0.1.1
+version: 0.2.0
 profiles:
   author:
     uses: process:cursor.cli/exec_task_cli
@@ -19,6 +19,7 @@ profiles:
       reasoning_effort: "{{inputs.agent_reasoning_effort}}"
 steps:
   - id: implement_review_changes
+    network: {mode: managed, allow_hosts: [agentn.us.api5.cursor.sh, api2.cursor.sh], allow_ports: [443], tls_required: true}
     uses: process:cursor.cli/exec_task_cli
     profile: author
     prompt: |

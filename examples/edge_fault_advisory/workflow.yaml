@@ -1,9 +1,9 @@
 schema: transist.flow.v1
 id: edge_fault_advisory
-version: 0.1.1
+version: 0.2.0
 plugins:
   shell: 0.1.0
-  openai.compatible: 0.1.1
+  openai.compatible: 0.2.0
 inputs:
   workspace_path:
     type: string
@@ -18,8 +18,6 @@ inputs:
 workspace:
   path: "{{inputs.workspace_path}}"
   access: read_only
-network:
-  mode: none
 documents:
   diagnostic:
     kind: file
@@ -30,6 +28,7 @@ documents:
 steps:
   - id: read_diagnostics
     uses: process:shell/read_file
+    network: {mode: none}
     with:
       path: "{{inputs.diagnostic_path}}"
       max_bytes: 65536
@@ -53,7 +52,7 @@ steps:
   - id: advise
     uses: process:openai.compatible/chat_complete
     network:
-      mode: allowlist
+      mode: managed
       allow_hosts: [openrouter.ai]
       allow_ports: [443]
       tls_required: true

@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: cursor_implementation_loop
-version: 0.1.0
+version: 0.1.1
 inputs:
   stage_model: {type: string, required: true}
 modules:
@@ -19,6 +19,7 @@ steps:
       rerun_mode: fresh
       inputs: {stage_model: "{{inputs.stage_model}}"}
   - id: require_implementation_approval
+    network: {mode: none}
     uses: process:shell/exec
     with:
       command: python3

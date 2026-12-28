@@ -112,8 +112,8 @@ class EdgeRunnerTests(unittest.TestCase):
     def test_gate_binds_exact_document_revision(self) -> None:
         """Capture, gate and provider connect through managed document bindings."""
         workflow = yaml.safe_load((EXAMPLE / "workflow.yaml").read_text())
-        self.assertEqual(workflow["version"], "0.1.1")
-        self.assertEqual(runner.WORKFLOW, "edge_fault_advisory@0.1.1")
+        self.assertEqual(workflow["version"], "0.2.0")
+        self.assertEqual(runner.WORKFLOW, "edge_fault_advisory@0.2.0")
         steps = {step["id"]: step for step in workflow["steps"]}
         gate = steps["diagnostic_transfer"]
         self.assertEqual(gate["control"], "control.gate.manual")
@@ -160,6 +160,11 @@ class EdgeRunnerTests(unittest.TestCase):
                 def cli(_binary: Path, _home: Path, _env: dict, *args: str) -> str:
                     """Create only synthetic config and return current CLI evidence."""
                     calls.append(args)
+                    self.assertEqual(Path(_env["HOME"]), root / "user")
+                    self.assertTrue((root / "user").is_dir())
+                    self.assertEqual(_home, home)
+                    if "run" not in args and "--live" not in args and args[0] != "runs":
+                        self.assertEqual(set(_env), {"PATH", "HOME"})
                     if args[:2] == ("home", "init"):
                         home.mkdir()
                         (home / "config.yaml").write_text(
@@ -187,7 +192,7 @@ class EdgeRunnerTests(unittest.TestCase):
                     "openai",
                     "--workspace",
                     str(workspace),
-                ] + (["--execute"] if execute else [])
+                ]
                 with patch.object(
                     runner, "manifest", return_value=Path("/fixture/plugin.yaml")
                 ), patch.object(
@@ -204,6 +209,29 @@ class EdgeRunnerTests(unittest.TestCase):
                     io.StringIO()
                 ):
                     self.assertEqual(runner.main(arguments), 0)
+                    self.assertFalse(calls)
+                    self.assertFalse((root / "user").exists())
+                    policy = root / "policy.json"
+                    arguments += ["--reviewed-policy", str(policy)]
+                    if execute:
+                        arguments.append("--execute")
+                    policy.write_text(json.dumps(runner.review_policy(root)))
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(
+                        SystemExit
+                    ):
+                        runner.main(arguments)
+                    self.assertFalse(calls)
+                    self.assertFalse((root / "user").exists())
+                    policy.write_text(
+                        json.dumps(runner.review_policy(workspace.resolve()))
+                    )
+                    self.assertEqual(runner.main(arguments), 0)
+                    self.assertEqual(
+                        yaml.safe_load((home / "config.yaml").read_text())["policy"][
+                            "profile"
+                        ],
+                        "allowlist",
+                    )
                 self.assertEqual(
                     any(call[:2] == ("workflows", "run") for call in calls), execute
                 )

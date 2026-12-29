@@ -99,9 +99,9 @@ class PublicExamplesTests(unittest.TestCase):
             self._offline_modules("hotfix_ticket_delivery", set()),
             {
                 "implementation": "0.1.1",
-                "implementation_iteration": "0.2.0",
+                "implementation_iteration": "0.2.1",
                 "implementation_scan": "0.2.0",
-                "pr_review_changes": "0.2.0",
+                "pr_review_changes": "0.2.1",
                 "pr_review_cycle": "0.2.0",
             },
         )
@@ -110,17 +110,30 @@ class PublicExamplesTests(unittest.TestCase):
         """All seven canary participants request the same fixed text explicitly."""
         example = ROOT / "examples" / "ai_agent_plugins_canary"
         document = yaml.safe_load((example / "workflow.yaml").read_text())
-        self.assertEqual(document["version"], "0.3.0")
-        self.assertEqual(document["plugins"]["anthropic"], "0.2.0")
-        self.assertEqual(document["plugins"]["openai.compatible"], "0.2.0")
+        self.assertEqual(document["version"], "0.3.4")
+        self.assertEqual(document["plugins"]["anthropic"], "0.2.1")
+        self.assertEqual(document["plugins"]["openai.compatible"], "0.2.1")
         self.assertEqual(document["plugins"]["ollama.cli"], "0.1.2")
         self.assertEqual(document["plugins"]["cursor.cli"], "0.1.1")
         self.assertEqual(document["plugins"]["freehand.cli"], "0.1.2")
-        self.assertEqual(document["plugins"]["opencode.cli"], "0.1.1")
+        self.assertEqual(document["plugins"]["opencode.cli"], "0.2.1")
+        opencode = next(s for s in document["steps"] if s["id"] == "opencode_canary")
+        self.assertEqual(opencode["with"]["backend"], "embedded")
         self.assertNotIn("network", document)
         self.assertEqual(document["workspace"]["access"], "read_only")
         prompt = (example / "prompt.md").read_text().strip()
         steps = document["steps"]
+        self.assertEqual(
+            steps[0]["network"]["allow_hosts"],
+            [
+                "api.business.githubcopilot.com",
+                "api.github.com",
+                "api.githubcopilot.com",
+                "github.com",
+            ],
+        )
+        self.assertEqual(steps[0]["network"]["allow_ports"], [443])
+        self.assertTrue(steps[0]["network"]["tls_required"])
         self.assertEqual(
             [step["id"] for step in steps],
             [
@@ -178,7 +191,7 @@ class PublicExamplesTests(unittest.TestCase):
     def test_edge_completion_token_budget(self) -> None:
         """The advisory forwards its explicit completion-token budget unchanged."""
         flow = checker.load_yaml(ROOT / "examples/edge_fault_advisory/workflow.yaml")
-        self.assertEqual(flow["version"], "0.2.0")
+        self.assertEqual(flow["version"], "0.2.1")
         step = next(step for step in flow["steps"] if step["id"] == "advise")
         self.assertEqual(step["with"]["max_completion_tokens"], 512)
         self.assertNotIn("max_tokens", step["with"])
@@ -308,7 +321,10 @@ class PublicExamplesTests(unittest.TestCase):
         for name in ("cursor_ticket_delivery", "hotfix_ticket_delivery"):
             owner = ROOT / "examples" / name
             root = checker.load_yaml(owner / "workflow.yaml")
-            self.assertEqual(root["version"], "0.3.0")
+            self.assertEqual(
+                root["version"],
+                "0.3.1" if name == "hotfix_ticket_delivery" else "0.3.0",
+            )
             self.assertEqual(root["plugins"]["git.cli"], "0.2.1")
             self.assertEqual(root["plugins"]["jira.rest"], "0.2.0")
             if name == "hotfix_ticket_delivery":

@@ -158,7 +158,7 @@ In the runtime home, grant the reviewer access to the exact installed version:
 "$TRANSIST_BIN" runs gate request RUN_ID merge-approval --output request.json
 ```
 
-For Hotfix, use `hotfix_ticket_delivery@0.3.0`. Transfer the exact reviewed
+For Hotfix, use `hotfix_ticket_delivery@0.3.1`. Transfer the exact reviewed
 documents and `request.json` to the signing machine. Verify the documents against
 the request and use the digest shown by the trusted runtime console:
 

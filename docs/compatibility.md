@@ -1,14 +1,12 @@
 # Public compatibility baseline
 
-Use **unreleased #128** (`cc127a654747e5091766f3781ecdb2177af8756b`)
-and the matching admin binary. It reports `0.2.0` like the older release.
-All four checked-in snapshots now describe the managed candidate. Two
-byte-identical CLI reports per example resolved the installed pins. The
-plugin checkout was dirty at `694209282bd5bd47b873368f75f813278489d35f`;
-that base commit does **not** contain the candidate. A final immutable plugin
-commit is still required for CI.
+Use the [runtime candidate](https://github.com/transist-ai/transist/tree/b6be8aba6f3b8125efd744f07c01492820b78560)
+and matching admin binary with the [plugin candidate](https://github.com/transist-ai/transist-plugins/tree/b031299b14b855a5542878a594495f7c2c5da590).
+The runtime reports `0.2.0` like the older release. Check the revision.
+Managed connections now have a default limit of 32 per attempt. A blocked
+optional request no longer overrides a successful plugin result.
 
-The final joint macOS check used 12 exact plugin payloads, including the
+The earlier #128 macOS check used 12 exact plugin payloads, including the
 final Jira attachment change, across all four examples and three authoring
 fixtures. Independent reinstalls of those bytes passed all 12 authored demos.
 The `installed-inventories.json` SHA-256 is
@@ -61,14 +59,14 @@ The following pins describe the current checked-in examples, not future releases
 
 | Example | Exact plugin pins |
 | --- | --- |
-| `edge_fault_advisory@0.2.0` | `shell` at `0.1.0`; `openai.compatible` at `0.2.0` |
-| `ai_agent_plugins_canary@0.3.0` | `anthropic`, `openai.compatible` at `0.2.0`; `opencode.cli`, `cursor.cli` at `0.1.1`; `freehand.cli`, `ollama.cli` at `0.1.2`; `github.copilot.cli` at `0.1.0` |
+| `edge_fault_advisory@0.2.1` | `shell` at `0.1.0`; `openai.compatible` at `0.2.1` |
+| `ai_agent_plugins_canary@0.3.4` | `anthropic`, `openai.compatible`, `opencode.cli` at `0.2.1`; `cursor.cli` at `0.1.1`; `freehand.cli`, `ollama.cli` at `0.1.2`; `github.copilot.cli` at `0.1.0` |
 | `cursor_ticket_delivery@0.3.0` | `git.cli` at `0.2.1`; `jira.rest` at `0.2.0`; `cursor.cli` and `openspec` at `0.1.1`; `github.cli`, `shell` at `0.1.0` |
-| `hotfix_ticket_delivery@0.3.0` | `git.cli` at `0.2.1`; `freehand.cli` at `0.1.2`; `jira.rest` at `0.2.0`; `github.cli`, `github.copilot.cli`, `shell` at `0.1.0` |
+| `hotfix_ticket_delivery@0.3.1` | `git.cli` at `0.2.1`; `freehand.cli` at `0.1.2`; `jira.rest` at `0.2.0`; `github.cli`, `github.copilot.cli`, `shell` at `0.1.0` |
 
 ### Managed dispatch platforms
 
-[#128 network policy](https://github.com/transist-ai/transist/blob/cc127a654747e5091766f3781ecdb2177af8756b/docs/public/reference/network-policy.md#host-and-client-requirements)
+[Managed network policy](https://github.com/transist-ai/transist/blob/b6be8aba6f3b8125efd744f07c01492820b78560/docs/public/reference/network-policy.md#host-and-client-requirements)
 supports only:
 
 - **Apple Silicon macOS** with `sandbox-exec`.
@@ -85,13 +83,13 @@ for current results.
 
 ### Client prerequisites
 
-**Known blocker for Cursor delivery and Canary:** Cursor Agent
+**Earlier Cursor compatibility check:** Cursor Agent
 `2026.12.10-878bda3` sent `CONNECT api2.cursor.sh:443 HTTP/1.1` with correct
 preemptive Basic authentication but `Host: api2.cursor.sh` without `:443`.
 Runtime #128 rejected it in isolated macOS probes with `NODE_USE_ENV_PROXY`
 set to both `0` and `1`. Require a compliant client that includes the port.
-Codex and OpenCode did not reach a verified tunnel in isolated probes;
-their compatibility remains unconfirmed.
+The earlier OpenCode CLI probe did not reach a verified tunnel. The canary
+now uses the embedded SDK with tools denied. See the [canary setup](../examples/ai_agent_plugins_canary/README.md).
 
 The candidate native model and Jira clients use the managed connector.
 External CLIs and descendants must honor the fresh `HTTPS_PROXY`/`https_proxy`

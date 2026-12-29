@@ -1,6 +1,6 @@
 schema: transist.module.v1
 id: hotfix_implementation_iteration
-version: 0.2.0
+version: 0.2.1
 modules:
   implementation_scan: {path: implementation_scan.module.yaml}
 outputs:
@@ -28,7 +28,7 @@ steps:
       command: python3
       args: [source://scripts/check_working_files.py, --repo-path, "{{inputs.repo_path}}"]
   - id: implement_fix
-    network: {mode: managed, allow_hosts: [api.github.com, api.githubcopilot.com, github.com], allow_ports: [443], tls_required: true}
+    network: {mode: managed, allow_hosts: [api.business.githubcopilot.com, api.github.com, api.githubcopilot.com, github.com], allow_ports: [443], tls_required: true}
     uses: process:github.copilot.cli/exec_task
     profile: author
     prompt_file: prompts/implement_fix.md

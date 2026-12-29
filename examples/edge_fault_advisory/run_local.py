@@ -16,7 +16,7 @@ import yaml
 
 EXAMPLE = Path(__file__).resolve().parent
 REPO = EXAMPLE.parents[1]
-WORKFLOW = "edge_fault_advisory@0.2.0"
+WORKFLOW = "edge_fault_advisory@0.2.1"
 
 
 def review_policy(workspace: Path) -> dict:
@@ -41,7 +41,7 @@ def review_policy(workspace: Path) -> dict:
                     for kind, resource, operations in grants
                 ],
                 "plugin_grants": [
-                    {"plugin": "openai.compatible@0.2.0", "actions": ["chat_complete"]},
+                    {"plugin": "openai.compatible@0.2.1", "actions": ["chat_complete"]},
                     {"plugin": "shell@0.1.0", "actions": ["read_file"]},
                 ],
             }
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         if not binary.is_file() or not os.access(binary, os.X_OK):
             raise ValueError("--transist must select an executable")
         shell = manifest(args.shell_manifest, "shell", "0.1.0")
-        openai = manifest(args.openai_manifest, "openai.compatible", "0.2.0")
+        openai = manifest(args.openai_manifest, "openai.compatible", "0.2.1")
         workspace = args.workspace.expanduser().resolve(strict=True)
         if not workspace.is_dir():
             raise ValueError("--workspace must select an existing directory")

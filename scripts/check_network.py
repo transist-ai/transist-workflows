@@ -28,7 +28,7 @@ FIXTURES = {
 KNOWN = {
     "ai_agent_plugins_canary": (
         6,
-        "f1aa265bc27f7c1af1ba2b34e3f584613fdf2c3d0cecb07eb0afd41a7655d1ff",
+        "47dfb2ee85014f56124b94afa969bac41ecbbe99beeeaf40b55d6ab58db1d541",
     ),
     "cursor_ticket_delivery": (
         35,
@@ -40,7 +40,7 @@ KNOWN = {
     ),
     "hotfix_ticket_delivery": (
         25,
-        "81ee3e1449e958f5a494f0fc092ceb5dc2862d2fd3e840d8ab21a55c8b2271e3",
+        "cac6f3a4643e9674a90eb603a9161e5aa3921d0c6b41bcb796ddfbcf83307f22",
     ),
     "approved_draft_publication": (
         0,

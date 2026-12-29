@@ -1,13 +1,13 @@
-Workflow: ai_agent_plugins_canary@0.3.0
-Definition: a5076f58dec23fb621b2fb2abc463050b919080cd1a4c47016b20303fd78914a
+Workflow: ai_agent_plugins_canary@0.3.4
+Definition: 182847db427031a50083fff6ab2ddbadc6984d385a97446b14e02c801117cc0e
 Static explanation; authority requested, not granted; external behavior opaque.
-Pins: anthropic@0.2.0 (resolved), cursor.cli@0.1.1 (resolved), freehand.cli@0.1.2 (resolved), github.copilot.cli@0.1.0 (resolved), ollama.cli@0.1.2 (resolved), openai.compatible@0.2.0 (resolved), opencode.cli@0.1.1 (resolved)
+Pins: anthropic@0.2.1 (resolved), cursor.cli@0.1.1 (resolved), freehand.cli@0.1.2 (resolved), github.copilot.cli@0.1.0 (resolved), ollama.cli@0.1.2 (resolved), openai.compatible@0.2.1 (resolved), opencode.cli@0.2.1 (resolved)
 Inputs: anthropic_model=missing, anthropic_timeout_ms=default, cursor_model=missing, cursor_timeout_ms=default, freehand_model=missing, freehand_timeout_ms=default, github_copilot_model=missing, github_copilot_timeout_ms=default, ignore_paths=default, ollama_model=missing, ollama_timeout_ms=default, openai_compatible_base_url=default, openai_compatible_model=missing, openai_compatible_timeout_ms=default, opencode_model=missing, opencode_timeout_ms=default, repo_path=missing
 Workspace: {"access":"read_only","path":"{{inputs.repo_path}}"}
 Root network: null
 Documents: {}
 root/steps/github_copilot_canary: process:github.copilot.cli/exec_task [opaque_external_action]
-  network={"allow_hosts":["api.github.com","api.githubcopilot.com","github.com"],"allow_ports":[443],"max_redirects":0,"mode":"managed","tls_required":true} filesystem=null secrets=[]
+  network={"allow_hosts":["api.business.githubcopilot.com","api.github.com","api.githubcopilot.com","github.com"],"allow_ports":[443],"max_redirects":0,"mode":"managed","tls_required":true} filesystem=null secrets=[]
   settings={"history_mode":"invocation","max_context_file_bytes":65536,"max_prompt_bytes":98304,"output_mode":"compact","timeout_ms":180000}
 root/steps/opencode_canary: process:opencode.cli/exec_task [opaque_external_action]
   network={"allow_hosts":["openrouter.ai"],"allow_ports":[443],"max_redirects":0,"mode":"managed","tls_required":true} filesystem=null secrets=["OPENROUTER_KEY_PERSONAL"]

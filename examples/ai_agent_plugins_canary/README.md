@@ -9,7 +9,7 @@ cleanup, and stop if any participant fails.
 ## Generated workflow explanation
 
 The [explanation snapshot](explanation.txt) is a deterministic projection
-of `workflows explain` JSON for `0.3.0` with the #128 candidate. The installed
+of `workflows explain` JSON for `0.3.4` with the managed runtime. The installed
 fixture regenerates it twice and requires exact bytes. Full raw JSON
 retains platform-specific package/contract digests; the portable snapshot displays
 authored order, limits, connections and authority without inferring prompt effects.
@@ -33,7 +33,7 @@ does not scan source or create delivery working-file guards. Validate the
 completed plugin schemas separately before treating authored graph checks as
 installed-schema compatibility.
 
-`ai_agent_plugins_canary@0.3.0` runs seven steps in order:
+`ai_agent_plugins_canary@0.3.4` runs seven steps in order:
 Copilot → OpenCode → Ollama → Cursor → Anthropic → OpenAI-compatible → Freehand.
 Each is asked to return
 `AI agent plugin canary: OK.` One action failure stops the workflow; later
@@ -48,11 +48,11 @@ A successful run alone does not prove the requested exact text was returned.
 | Plugin | Pin | Execution prerequisites |
 | --- | --- | --- |
 | `github.copilot.cli` | `0.1.0` | Python, `gh`, `copilot`, the wrapper's `gh copilot` command surface, GitHub/Copilot authentication |
-| `opencode.cli` | `0.1.1` | Python, OpenCode CLI, OpenRouter account/model access |
+| `opencode.cli` | `0.2.1` | Python, OpenCode CLI, `transist-opencode-bun` with `@opencode/sdk@2.5.1`, OpenRouter account/model access |
 | `ollama.cli` | `0.1.2` | Its compiled Go adapter, Ollama CLI/server, an already-pulled local model |
 | `cursor.cli` | `0.1.1` | Python, Cursor Agent CLI and existing login/model access |
-| `anthropic` | `0.2.0` | Python, Anthropic Console API key, API billing and native model access |
-| `openai.compatible` | `0.2.0` | Python, OpenRouter or OpenAI API account, model access and matching API key |
+| `anthropic` | `0.2.1` | Python, Anthropic Console API key, API billing and native model access |
+| `openai.compatible` | `0.2.1` | Python, OpenRouter or OpenAI API account, model access and matching API key |
 | `freehand.cli` | `0.1.2` | Python, Bash, Microsoft Freehand (`freehand-ai==0.1.3`), and an OpenAI Responses API key and model |
 
 Obtain exact packages from the [public plugin repository](https://github.com/transist-ai/transist-plugins).
@@ -65,7 +65,8 @@ access. Provider CLI command surfaces and login lookup must be verified separate
 Replace all seven model inputs with account-supported values, and set `repo_path`
 to an existing canonical workspace. OpenCode uses `openrouter/<model-id>`;
 Ollama needs an installed local tag. Timeouts must be positive integers;
-Anthropic permits 1–120000 milliseconds. Freehand defaults to 180000 milliseconds
+Anthropic and OpenAI-compatible default to 30000 ms and respect tighter runtime
+deadlines. Freehand defaults to 180000 milliseconds
 and accepts 1–3600000 milliseconds. Ignore globs are not access enforcement.
 
 Configure these logical references through the runtime secret provider:
@@ -99,11 +100,13 @@ Invocation-private temporary/cache paths are owned by the plugins/runtime.
 Only invokes request networking. Six use [managed HTTPS](../../docs/compatibility.md#client-prerequisites); Ollama stays on loopback:
 
 Cursor Agent `2026.12.10-878bda3` fails the CONNECT Host check. Use a
-compliant build. OpenCode tunnel support remains unverified.
+compliant build. OpenCode uses `backend: embedded` to avoid starting a local
+TCP server. Follow the plugin's embedded setup before starting a fresh run.
+Live OpenRouter acceptance remains unverified.
 
 | Action | Endpoint scope |
 | --- | --- |
-| Copilot | `api.github.com`, `api.githubcopilot.com`, `github.com`:443, TLS |
+| Copilot | `api.business.githubcopilot.com`, `api.github.com`, `api.githubcopilot.com`, `github.com`:443, TLS |
 | OpenCode | `openrouter.ai`:443, TLS |
 | Ollama | `127.0.0.1`:11434, loopback HTTP |
 | Cursor | `api2.cursor.sh`, `agentn.us.api5.cursor.sh`:443, TLS |
@@ -167,10 +170,10 @@ Review and enable process secret delivery only in that evaluation home. Check
 installed readiness with the intended inputs before deciding to execute:
 
 ```sh
-"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.3.0 --live \
+"$TRANSIST_BIN" workflows check ai_agent_plugins_canary@0.3.4 --live \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 # After successful readiness and explicit review of all provider effects:
-"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.3.0 \
+"$TRANSIST_BIN" workflows run ai_agent_plugins_canary@0.3.4 \
   --inputs-file /path/to/local-inputs.yaml --home "$RUN_HOME"
 ```
 
@@ -183,7 +186,7 @@ signing keys outside runtime machines and using fresh versions for changed bytes
 The OpenAI-compatible step selects `max_completion_tokens: 64`; Anthropic keeps
 `max_tokens: 64`. The former requires the patched OpenAI-compatible action schema
 and handler; the original published `openai.compatible@0.1.0` payload rejects that
-field. The updated action is pinned as `openai.compatible@0.2.0`. Do not replace
+field. The updated action is pinned as `openai.compatible@0.2.1`. Do not replace
 the plugin underneath an existing pinned run; validate and deliver an immutable
 new release or use an isolated evaluation home. Completion budgets can include
 reasoning tokens, so a 64-token budget does not guarantee visible answer text.

@@ -4,9 +4,9 @@
 
 ### Managed network candidate
 
-Use the [unreleased #128 build](compatibility.md) at
-`cc127a654747e5091766f3781ecdb2177af8756b`. The macOS job builds
-the pinned runtime and checks explanations. It fetches the [plugin candidate](https://github.com/transist-ai/transist-plugins/commit/cacb82eba061798e1120ccfbe70209f5957eb1b4)
+Use the [runtime candidate](compatibility.md) at
+`b6be8aba6f3b8125efd744f07c01492820b78560`. The macOS job builds
+the pinned runtime and checks explanations. It fetches the [plugin candidate](https://github.com/transist-ai/transist-plugins/commit/b031299b14b855a5542878a594495f7c2c5da590)
 by its full commit ID and verifies the checkout and peer helper digest.
 See the [recorded plugin inventory](compatibility.md) for the tested bytes.
 From the repository root, with `requirements-dev.txt` installed:
@@ -51,7 +51,7 @@ and `true` from empty grants. Planning adds only `freehand.cli@0.1.2/exec_task`,
 tunnel authority. For real inputs follow
 [governed use](governed-use.md), including the dry-run limitation.
 
-### Local #128 macOS checks
+### Historical local #128 macOS checks
 
 The snapshot recorder and original local checks used
 `70aafebcec0d6b7a1c01d666df9570710cb659f4`, before the CI-only follow-up.

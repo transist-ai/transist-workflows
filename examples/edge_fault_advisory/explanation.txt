@@ -1,7 +1,7 @@
-Workflow: edge_fault_advisory@0.2.0
-Definition: fc76b27a970e1f82e34c1fac14350fbc8e81dc491ccd6ed73189465400edfa27
+Workflow: edge_fault_advisory@0.2.1
+Definition: 2ead1dc72e9a9fbfc71587062cbac62f6df558e3ea950bf9705dfcf02d1d82cb
 Static explanation; authority requested, not granted; external behavior opaque.
-Pins: openai.compatible@0.2.0 (resolved), shell@0.1.0 (resolved)
+Pins: openai.compatible@0.2.1 (resolved), shell@0.1.0 (resolved)
 Inputs: diagnostic_path=default, model=missing, workspace_path=missing
 Workspace: {"access":"read_only","path":"{{inputs.workspace_path}}"}
 Root network: null

@@ -149,7 +149,15 @@ if "--help" in args:
 if name == "opencode" and args[0] == "export":
     print("{}")
     raise SystemExit(0)
-prompt = sys.stdin.read() if name in ("ollama", "codex", "freehand") else " ".join(args)
+if name == "transist-opencode-bun":
+    assert args[:2] == ["--no-install", "--no-env-file"]
+    assert Path(args[2]).name == "embedded.mjs"
+    request = json.load(sys.stdin)
+    assert request["model"] == "fixture"
+    prompt = request["prompt"]
+else:
+    stdin_prompt = name in ("ollama", "codex", "freehand")
+    prompt = sys.stdin.read() if stdin_prompt else " ".join(args)
 assert answer in prompt, "prompt did not reach provider"
 if name == "gh":
     assert args[:2] == ["copilot", "--"]
@@ -166,7 +174,7 @@ if name == "gh":
     ]
     (state / "events.jsonl").write_text("\n".join(map(json.dumps, events)) + "\n")
     print(json.dumps({"type":"assistant.message", "data":{"content":answer}}))
-elif name == "opencode":
+elif name in ("opencode", "transist-opencode-bun"):
     print(json.dumps({"type":"text", "sessionID":"fixture",
                       "part":{"text":answer}}))
     print(json.dumps({"type":"step_finish", "sessionID":"fixture",
@@ -927,7 +935,15 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
     try:
         fake = driver.root / "bin"
         fake.mkdir()
-        for name in ("gh", "copilot", "opencode", "cursor-agent", "ollama", "freehand"):
+        for name in (
+            "gh",
+            "copilot",
+            "opencode",
+            "transist-opencode-bun",
+            "cursor-agent",
+            "ollama",
+            "freehand",
+        ):
             path = fake / name
             path.write_text(f"#!{fixture_python()}\n" + PROVIDER)
             path.chmod(0o755)
@@ -966,7 +982,6 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
                     name + "_model": "fixture"
                     for name in (
                         "github_copilot",
-                        "opencode",
                         "ollama",
                         "cursor",
                         "anthropic",
@@ -975,6 +990,7 @@ def canary(binary: Path, plugins: Path, base: Path) -> None:
                     )
                 },
             }
+            inputs["opencode_model"] = "openrouter/fixture"
             # Two fresh runs prove invocation-local history remains usable repeatedly.
             for number in range(2):
                 before = len(server.requests)

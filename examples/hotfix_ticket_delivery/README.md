@@ -7,11 +7,15 @@ revisions, then use explicit Git/GitHub steps to commit, push, review and merge.
 
 ## Deterministic explanation and expected result
 
-`hotfix_ticket_delivery@0.3.0` sets `network: {mode: none}` for local work
+`hotfix_ticket_delivery@0.3.1` sets `network: {mode: none}` for local work
 in the root and five modules. This covers working-file checks, document and
 review processing, local comment scans and local branch deletion. Fetches
 remain separate. Scans require local Git objects. Checkout and commit hooks
 must work offline.
+
+The implementation, PR draft and review-change steps allow Copilot Business
+model discovery through `api.business.githubcopilot.com:443`. Review this
+additional tunnel grant when upgrading.
 
 The workflow fetches the issue and an attachment tree, optionally
 drafts an advisory plan with Freehand, implements
@@ -33,7 +37,7 @@ The [historical Step 10 evidence](../../docs/history/revised-workflow-authoring-
 two identical actual CLI reports and their portable Step 9 projection. Full JSON
 includes nested module steps, gates, bounds, authority and asset/contract digests.
 [The candidate snapshot](explanation.snapshot.json) records definition and
-projection hashes from two identical #128 explanations of `0.3.0` with six
+projection hashes from two identical #128 explanations of `0.3.1` with six
 installed plugins. [Historical release evidence](../../docs/compatibility.md)
 covers `0.2.4`, which had 30 blocked process calls under #117.
 Prompts and scripts remain opaque external behavior. An explanation is neither

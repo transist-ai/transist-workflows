@@ -70,8 +70,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 60 }}
     env:
-      RUNTIME_REV: cc127a654747e5091766f3781ecdb2177af8756b
-      PLUGINS_REV: cacb82eba061798e1120ccfbe70209f5957eb1b4
+      RUNTIME_REV: b6be8aba6f3b8125efd744f07c01492820b78560
+      PLUGINS_REV: b031299b14b855a5542878a594495f7c2c5da590
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

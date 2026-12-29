@@ -1,8 +1,8 @@
 {
   "workflow": "hotfix_ticket_delivery",
-  "version": "0.3.0",
-  "definition_sha256": "1bae0a92f5e77470af53b7fdb58c4601059f99e32fc3b727015a776914885d5f",
-  "projection_sha256": "b90428a0b094c2aa5a5936abcf24d9d824fb4f2dc3e1555d83a6bd39dfa1efc6",
+  "version": "0.3.1",
+  "definition_sha256": "ab434de8ea7466f14ec8834e098be40753574110739163a3fe0b72e78ae68ad7",
+  "projection_sha256": "c1a7ee4c88879844282685898a54b4825d1696a90bdf6998f51d92097781738f",
   "projection": "scripts/explanation_snapshot.py",
   "reports_compared": 2
 }

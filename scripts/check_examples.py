@@ -792,19 +792,19 @@ def representative_inputs(
 # operations, secret names and gates. Only the two synthetic paths vary.
 FIXTURE_POLICIES = {
     "ai_agent_plugins_canary": (
-        "30a6d59d4522fa36ad8d07af1eeac8623162a437b1cef3690c457cdd2b7e9c98"
+        "7139fa55567e54d889cc4312f115cbc2aecd4e02f889a61bf35ac75aeb583b11"
     ),
     "cursor_ticket_delivery": (
         "ae857d69b3114804591dd9731fc6c6a715392483eb9fe5aacadf2df3a4ee757a"
     ),
     "edge_fault_advisory": (
-        "fcada2432f94c1c84770101098c9c060a400657cb2a7dec40e933af3abcf885a"
+        "a74978847e26593088c2cfc39bbce235feb5f6e32157abcb58b7cd4ab431cd0c"
     ),
     "hotfix_ticket_delivery": (
-        "ca4472bdab7a9d919832ddd3671245259815fcf36e49bc2a3afd44832bdb7460"
+        "c2f9b0392692207e2c0357e6294eab4bc8b52aaee76cfd4b969f6727964779ac"
     ),
     "hotfix_ticket_delivery:planning": (
-        "87869179b6486ef93a4f40b9d2e5490ae659373046cca64b6b67a520ba6586b3"
+        "07c35e9a738698d0387df707e28efab2e2a4490b122a3faee9358d385fc1b421"
     ),
 }
 

@@ -1,6 +1,6 @@
 schema: transist.flow.v1
 id: hotfix_ticket_delivery
-version: 0.3.0
+version: 0.3.1
 plugins: {freehand.cli: 0.1.2, git.cli: 0.2.1, github.cli: 0.1.0, github.copilot.cli: 0.1.0, jira.rest: 0.2.0, shell: 0.1.0}
 modules:
   implementation: {path: modules/implementation.module.yaml}
@@ -199,7 +199,7 @@ steps:
       command: python3
       args: [source://scripts/export_pull_request_template.py, --repo-path, "{{inputs.repo_path}}", --output-file, {$document: pull_request_template, access: write}]
   - id: draft_pull_request_body
-    network: {mode: managed, allow_hosts: [api.github.com, api.githubcopilot.com, github.com], allow_ports: [443], tls_required: true}
+    network: {mode: managed, allow_hosts: [api.business.githubcopilot.com, api.github.com, api.githubcopilot.com, github.com], allow_ports: [443], tls_required: true}
     uses: process:github.copilot.cli/exec_task
     profile: author
     prompt_file: prompts/draft_pr_body.md

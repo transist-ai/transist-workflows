@@ -94,6 +94,9 @@ def readiness_report(text: str) -> dict:
     if (
         not isinstance(report, dict)
         or report.get("schema") != "transist.workflow_readiness.v1"
+        or report.get("workflow") != WORKFLOW
+        or report.get("evaluation_mode") != "live_readiness"
+        or report.get("validation_status") != "passed"
         or report.get("status") != "ready"
         or report.get("run_created") is not False
         or not isinstance(report.get("checks"), list)
@@ -107,6 +110,12 @@ def readiness_report(text: str) -> dict:
                     and check.get("code") in {"input_schema", "deferred_to_dispatch"}
                 )
             )
+            for check in report["checks"]
+        )
+        or not any(
+            check.get("step_path") == "advise"
+            and check.get("code") == "secret_resolution"
+            and check.get("status") == "passed"
             for check in report["checks"]
         )
     ):
@@ -186,8 +195,8 @@ def main(argv: list[str] | None = None) -> int:
             check=True,
             timeout=15,
         ).stdout.strip()
-        if version != "transist 0.2.0":
-            raise ValueError("Expected the #128 candidate build")
+        if version != "transist 0.3.0":
+            parser.error("Expected transist 0.3.0")
     except (OSError, ValueError, yaml.YAMLError, subprocess.SubprocessError):
         parser.error("Runtime or exact plugin prerequisite is invalid")
     temp_root = REPO / "tmp"

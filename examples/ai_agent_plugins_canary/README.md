@@ -144,7 +144,7 @@ unbound and representative-bound source checks. It strips credentials and
 isolates the user home and Cursor state. It makes no provider calls and creates
 no run. The fixture workspace contains synthetic text only.
 
-Use the [#128 candidate](../../docs/compatibility.md); current acceptance
+Use [Transist v0.3.0 and the pinned plugins](../../docs/compatibility.md); current acceptance
 is recorded in [validation](../../docs/validation.md).
 Historical source checks passed against the preceding development build. Publisher
 signatures for Cursor 1.0.0 and canary 1.0.0 were verified, and the signed workflow

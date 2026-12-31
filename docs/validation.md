@@ -2,22 +2,30 @@
 
 ## Acceptance status
 
-### Managed network candidate
+### Managed network checks
 
-Use the [runtime candidate](compatibility.md) at
-`b6be8aba6f3b8125efd744f07c01492820b78560`. The macOS job builds
-the pinned runtime and checks explanations. It fetches the [plugin candidate](https://github.com/transist-ai/transist-plugins/commit/b031299b14b855a5542878a594495f7c2c5da590)
-by its full commit ID and verifies the checkout and peer helper digest.
-See the [recorded plugin inventory](compatibility.md) for the tested bytes.
+Use the [v0.3.0 runtime and pinned plugins](compatibility.md). The macOS job
+builds the release commit, checks explanations and verifies the plugin checkout
+and peer helper digest.
+
+On Apple Silicon macOS, the v0.3.0 release CLI passed the offline network
+gate for all seven sources. All four examples passed unbound and bound
+checks, including both Hotfix planning branches. Two explanations per example
+with installed plugins reproduced all four checked-in projections. The three
+authoring fixtures passed source checks, repeated explanations and the expected
+two-approval revision comparison. These checks did not dispatch workflows.
+Full installed acceptance on both platforms remains pending.
+
 From the repository root, with `requirements-dev.txt` installed:
 
 ```sh
+mkdir -p tmp
 python3 -B scripts/check_network.py --transist /absolute/path/to/transist --list
 python3 -B scripts/check_examples.py --fixture-policy --transist /absolute/path/to/transist \
-  --plugins-dir /absolute/path/to/candidate-plugins
+  --plugins-dir /absolute/path/to/transist-plugins --home-base "$PWD/tmp"
 ```
 
-The first command runs only `workflows explain --path ... --home ... --format json`.
+The network gate checks `--version` and runs `workflows explain --path ... --home ... --format json`.
 Each call gets a fresh, absent home. No plugin install, probe of a live service,
 authorization or dispatch occurs. The synthetic HTTP allowlist must explain.
 Process and MCP allowlists must return `network_allowlist_unsupported`.
@@ -49,7 +57,7 @@ grants before updating a digest. Hotfix checks both `enable_planning: false`
 and `true` from empty grants. Planning adds only `freehand.cli@0.1.2/exec_task`,
 `FREEHAND_API_KEY` read, workspace list/read and `https://api.openai.com:443`
 tunnel authority. For real inputs follow
-[governed use](governed-use.md), including the dry-run limitation.
+[governed use](governed-use.md) for authorization and live preflight.
 
 ### Historical local #128 macOS checks
 

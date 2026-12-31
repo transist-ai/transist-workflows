@@ -1,4 +1,4 @@
-"""Offline tests for the #128 managed network gate."""
+"""Offline tests for the managed network gate."""
 
 from pathlib import Path
 import subprocess

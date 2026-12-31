@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate public example graphs with the #128 candidate; never dispatch a workflow.
+"""Validate public example graphs with the pinned runtime; never dispatch a workflow.
 
 Only source-mode `workflows check --path` is used. Installed-workflow readiness
 can probe adapters and is deliberately excluded. No environment credentials are
@@ -25,7 +25,7 @@ import yaml
 from check_public_snapshot import EXAMPLES, regular_file
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SEMVER = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     r"(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -632,7 +632,10 @@ def runtime_command(
         or (
             args[:2] == ["workflows", "check"]
             and "--path" in args
-            and "--workflow" not in args
+            and not any(
+                arg.split("=", 1)[0] in {"--workflow", "--live", "--output"}
+                for arg in args
+            )
         )
     )
     if not allowed:
@@ -788,7 +791,7 @@ def representative_inputs(
     return target
 
 
-# Reviewed #128 sample fragments, including exact workflow, plugins, actions,
+# Reviewed sample fragments, including exact workflow, plugins, actions,
 # operations, secret names and gates. Only the two synthetic paths vary.
 FIXTURE_POLICIES = {
     "ai_agent_plugins_canary": (
@@ -839,7 +842,7 @@ def validate_example(
     if definition["id"] != example.name:
         raise CheckError("root workflow identity must match example directory")
     if not fixture_policy:
-        raise CheckError("bound #128 checks require explicit --fixture-policy")
+        raise CheckError("bound source checks require explicit --fixture-policy")
     manifests = plugin_manifests(checkout, pins, actions)
     with tempfile.TemporaryDirectory(
         prefix="transist-example-", dir=home_base

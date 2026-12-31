@@ -4,8 +4,8 @@ Three synthetic authoring tasks, separately registered from the four maintained
 `EXAMPLES` roots. Their canonical inventory and mandatory scenarios are in
 `scripts/check_authoring_fixtures.py`. The unfiltered installed-example runner
 also requires this whole inventory; no missing prerequisite is a skip. Use the
-[#128 runtime and candidate plugins](../../../docs/compatibility.md).
-Current public-candidate acceptance is in [validation](../../../docs/validation.md);
+[v0.3.0 runtime and pinned plugins](../../../docs/compatibility.md).
+Current acceptance is in [validation](../../../docs/validation.md);
 implementation walkthrough receipts remain historical.
 
 | Fixture | Authored behavior | Required execution evidence |
@@ -17,7 +17,7 @@ implementation walkthrough receipts remain historical.
 Prompts are contained inline in YAML. The selected native model action has no
 `prompt_file` binding; `user_text_file` carries exact managed input bytes and
 `response_file` publishes its result. `github.cli/pr_create` consumes `body_file`.
-All three `0.2.0` fixtures pin `openai.compatible@0.2.0` and keep each invoke
+All three `0.2.1` fixtures pin `openai.compatible@0.2.1` and keep each invoke
 on `none` or its original loopback endpoint.
 
 Sample workspace paths are placeholders. The runner binds disposable canonical

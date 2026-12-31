@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check explicit catalog policies and #128 tunnel pairs without dispatch."""
+"""Check explicit catalog policies and managed tunnel pairs without dispatch."""
 
 import argparse
 import hashlib
@@ -11,6 +11,8 @@ import tempfile
 from typing import NamedTuple
 
 from check_examples import (
+    VERSION,
+    check_version,
     contained_file,
     inspect_graph,
     isolated_environment,
@@ -306,6 +308,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     binary = args.transist.resolve(strict=True)
+    check_version(binary)
     with tempfile.TemporaryDirectory() as directory:
         probe = Path(directory) / "workflow.yaml"
         for adapter in ("http", "process", "mcp"):
@@ -331,7 +334,7 @@ def main() -> int:
             managed = sum(c.network["mode"] == "managed" for c in graph.values())
             total += managed
             print(f"{name}: {managed} managed / {len(graph)} invokes explained")
-    print(f"#128: {total} managed invokes; source checks only")
+    print(f"Transist {VERSION}: {total} managed invokes; source checks only")
     return 0
 
 

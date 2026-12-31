@@ -9,7 +9,7 @@ Keep the answer as a managed document. Do not operate the machine.”
 ## Generated workflow explanation
 
 The checked-in [explanation snapshot](explanation.txt) is a deterministic projection
-of [#128 candidate](../../docs/compatibility.md) `workflows explain` JSON.
+of [Transist v0.3.0](../../docs/compatibility.md) `workflows explain` JSON.
 Installed fixtures regenerate
 it twice and require byte equality. The complete CLI report includes contract
 digests and bindings; the portable projection omits platform-specific payload
@@ -51,7 +51,7 @@ remains a failed run. There is no revision loop or automatic approval.
 
 ## Validation and deliberate execution
 
-Requirements: the unreleased #128 binary, Python 3.11 with the pinned
+Requirements: the Transist v0.3.0 binary, Python 3.11 with the pinned
 dependencies, and `shell@0.1.0` / `openai.compatible@0.2.1` manifests from the
 matching plugin checkout. Supply credentials externally through the runtime
 secret provider, never through inputs, prompt text or documents.
@@ -73,7 +73,7 @@ source validation. Only an exact match is accepted. This creates a fresh retaine
 standalone allowlist home and a separate user `HOME` under ignored `tmp/`,
 outside the workspace. It enables process secret delivery, installs both
 plugins and applies only that policy. No credentials enter source validation.
-See [governed use](../../docs/governed-use.md) for the dry-run limitation.
+See [governed use](../../docs/governed-use.md) for static and live secret checks.
 
 **Execution approval is separate:** only after reviewing the definition, inputs
 and requested effects, add `--execute` to that command. This explicitly selects local

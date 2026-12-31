@@ -1,9 +1,9 @@
 schema: transist.flow.v1
 id: approved_draft_publication
-version: 0.2.0
+version: 0.2.1
 plugins:
   shell: 0.1.0
-  openai.compatible: 0.2.0
+  openai.compatible: 0.2.1
   github.cli: 0.1.0
 inputs:
   workspace_path: {type: string, required: true}

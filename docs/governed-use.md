@@ -4,7 +4,7 @@ These examples ship unsigned source. A standalone home is appropriate for
 explicit local evaluation; it is not a substitute for governed policy or trust.
 Never put credentials, signing keys or operational inputs in an example package.
 
-**Candidate prerequisite:** use [#128 on a supported host](compatibility.md#managed-dispatch-platforms)
+Use [Transist v0.3.0 on a supported host](compatibility.md#managed-dispatch-platforms)
 and [compatible clients](compatibility.md#client-prerequisites).
 Leave home and workflow network defaults unset. Set `policy.profile: allowlist`
 and review each exact `https://host:443` network resource with `[tunnel]`.
@@ -57,7 +57,7 @@ reverse Git mutations or external Jira/GitHub effects.
   review. Export approved handoffs explicitly inside that scope.
 
 See the runtime's
-[#128 workflow schema](https://github.com/transist-ai/transist/blob/cc127a654747e5091766f3781ecdb2177af8756b/docs/public/reference/workflow-schema.md)
+[v0.3.0 workflow schema](https://github.com/transist-ai/transist/blob/v0.3.0/docs/public/reference/workflow-schema.md)
 for the complete contract. Operational intermediates stay in managed documents;
 source and OpenSpec deliverables stay in Git. Never add ignore rules as a storage
 workaround.
@@ -107,6 +107,8 @@ input keys with reviewed operational values and no credentials.
 "$TRANSIST_BIN" workflows install --package /path/to/new-package --home "$TRANSIST_HOME"
 "$TRANSIST_BIN" workflows check ID@VERSION \
   --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
+"$TRANSIST_BIN" workflows authorize ID@VERSION --dry-run \
+  --inputs-file /path/to/local-inputs.json --home "$TRANSIST_HOME"
 # After explicit operator review and installation of exact grants:
 "$TRANSIST_BIN" workflows check ID@VERSION --live \
   --inputs-file /path/to/local-inputs.json --output /path/to/readiness.json --home "$TRANSIST_HOME"
@@ -116,9 +118,14 @@ Bound `workflows check --path` reports `managed_egress_policy_required`
 without enforcement and `capability_not_granted` for missing grants.
 Inspect `report.policy_suggestion` as a proposal. Apply only reviewed exact
 policy or a `transist.policy_fragment.v1` binding through the operator's home
-configuration. On this commit installed `workflows authorize --dry-run` can
-block on `secret_value: not_evaluated` for managed `secret_refs` even with
-credentials. Use live readiness after grants; never bypass the document gate.
+configuration.
+
+Source checks leave `secret_value` as `not_evaluated`. For managed steps with
+`secret_refs`, installed static checks and authorization defer secret availability
+to live preflight (`secret_value: deferred_to_preflight`). This allows a policy
+dry run without credentials. Static validation can pass with `status: not_ready`.
+After authorization, `--live` checks secret availability and can probe plugins.
+Require `status: ready` and `run_created: false`; never bypass the document gate.
 Fix schema, dependency, trust and input failures first. Installation
 does not grant authority, import roots, bind inputs or create a run.
 

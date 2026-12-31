@@ -27,7 +27,7 @@ scripts, tests, and four example trees can enter the reviewed snapshot. Relative
 Markdown links must resolve to files or directories represented in that snapshot.
 The gate is a content review aid, not proof that arbitrary secrets are absent.
 
-The example checker requires **unreleased #128** and exact plugin versions from
+The example checker requires **Transist v0.3.0** and exact plugin versions from
 `plugins/<id>/plugin.yaml` in the explicit public checkout. It checks every
 declared module, assets, metadata, conflicting pins and duplicate IDs.
 Control expressions reject unsupported word-form `and`/`or` operators; use
@@ -35,7 +35,7 @@ Control expressions reject unsupported word-form `and`/`or` operators; use
 runtime source checks validate graph/action schemas, first unbound, then with
 published sample inputs adjusted to synthetic workspaces. Each example gets its
 own disposable standalone home and user/config/temp directories. Explicit
-`--fixture-policy` permits only [reviewed synthetic grants](../docs/validation.md#managed-network-candidate).
+`--fixture-policy` permits only [reviewed synthetic grants](../docs/validation.md#managed-network-checks).
 No credentials
 are inherited or fabricated. It never invokes agents, adapters, Transist signing,
 installed-workflow readiness probes, or execution commands. Source files remain
@@ -123,8 +123,8 @@ Existing checker arguments `--transist`, `--plugins-dir`, `--home-base` and
 repeatable `--example` work (`--home-base` aliases `--fixture-base`). Explicit
 matching runtime/admin binaries and an existing absolute fixture base are required;
 `--transist-bin` and `--transist-admin` are binary-argument aliases. Version checks
-require `0.2.0`, while printed binary digests and the #128 build record
-identify the binaries used. Delivery sign-off tests use the matching admin binary
+require `0.3.0`. Compare the printed binary digests with your verified release
+or build record. Delivery sign-off tests use the matching admin binary
 and disposable publisher and reviewer keys. The keys are created outside the
 fixture runtime home and deleted when the fixture closes.
 
@@ -133,7 +133,7 @@ Repeated selectors run once; unknown/missing runners and failed scenarios return
 nonzero. `--list` reports inventory only, never execution success. During Step 10
 both delivery examples were selected separately. Current acceptance is recorded in
 [validation](../docs/validation.md). The required **unfiltered** command covers all
-four examples plus all three authoring fixtures. For #128, see the
+four examples plus all three authoring fixtures. For v0.3.0, see the
 [managed dispatch platforms](../docs/compatibility.md#managed-dispatch-platforms);
 historical Linux ARM64 fixtures do not establish managed support. To run
 the full gate, omit every `--example` selector from the command above. Selected runs
@@ -161,7 +161,7 @@ python -B scripts/check_authoring_fixtures.py --transist "$TRANSIST_BIN" \
 python -B -m unittest discover -s tests -p test_conversational_authoring.py -v
 ```
 
-An existing absolute disposable `--fixture-base` and explicit matching `0.2.0`
+An existing absolute disposable `--fixture-base` and explicit matching `0.3.0`
 binaries are required. Repeatable `--fixture` selects diagnostic_advisory,
 approved_draft_publication or two_approval_revision; `--list` lists inventory only.
 Without selectors all three are required. The unfiltered

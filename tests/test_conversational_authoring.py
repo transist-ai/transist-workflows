@@ -28,10 +28,11 @@ class AuthoringFixtureTests(unittest.TestCase):
         for name in authoring.INVENTORY:
             path = authoring.FIXTURES / name / "workflow.yaml"
             flow, pins, actions = inspect_graph(path)
-            self.assertEqual(pins["openai.compatible"], "0.2.0")
-            self.assertTrue(
-                all(version in {"0.1.0", "0.2.0"} for version in pins.values())
-            )
+            expected = {"shell": "0.1.0", "openai.compatible": "0.2.1"}
+            if name != "diagnostic_advisory":
+                expected["github.cli"] = "0.1.0"
+            self.assertEqual(pins, expected)
+            self.assertEqual(flow["version"], "0.2.1")
             self.assertEqual(flow["workspace"]["access"], "read_only")
             self.assertIn("process:openai.compatible/chat_complete", actions)
             self.assertIn("process:shell/read_file", actions)

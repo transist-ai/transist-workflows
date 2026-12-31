@@ -4,9 +4,9 @@ Self-contained example workflows for the [Transist runtime](https://github.com/t
 These are reviewed **authored sources**, not a signed workflow distribution.
 Examples use Apache-2.0; the runtime is a separate MPL-2.0 project.
 
-**Unreleased managed-network candidate.** All four examples require
-[runtime #128 and matching plugins](docs/compatibility.md). The published
-`v0.2.0` archive cannot validate them. See [validation](docs/validation.md).
+All four examples target [Transist v0.3.0](https://github.com/transist-ai/transist/releases/tag/v0.3.0)
+and the [pinned plugin catalog](docs/compatibility.md). See [validation](docs/validation.md)
+for offline results and the remaining acceptance checks.
 Workflows and modules use independent versions. This repository does not publish
 GitHub Releases; use a commit SHA to select an exact source snapshot. See
 [catalog maintenance](docs/publication.md).
@@ -20,7 +20,7 @@ GitHub Releases; use a commit SHA to select an exact source snapshot. See
 | [Cursor ticket delivery](examples/cursor_ticket_delivery/README.md) | Planning, review gates, implementation, validation and PR delivery | Jira, Cursor, OpenSpec, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 | [Hotfix ticket delivery](examples/hotfix_ticket_delivery/README.md) | Direct implementation and PR remediation without plan generation | Jira, Copilot, Git and GitHub; modifies a repository, commits, pushes, merges and cleans branches |
 
-Start with the runtime's [offline quickstart](https://github.com/transist-ai/transist/blob/main/docs/public/guides/getting-started/quickstart.md).
+Start with the runtime's [offline quickstart](https://github.com/transist-ai/transist/blob/v0.3.0/docs/public/guides/getting-started/quickstart.md).
 Then read an example's prerequisites and effects before installing it. Ticket
 delivery examples are advanced integrations, not safe defaults for an arbitrary
 repository. Use a disposable test repository and service project first.
@@ -31,7 +31,7 @@ Load the runtime's checked-out `transist-workflow-authoring` skill and reference
 Capture intent → clarify missing decisions/bindings → inspect real action
 contracts → generate → validate source → explain/compare → present prerequisites
 and request execution approval separately. See the
-[public authoring guide](https://github.com/transist-ai/transist/blob/main/docs/public/guides/authoring/ai-assisted-authoring-with-repo-skills.md).
+[public authoring guide](https://github.com/transist-ai/transist/blob/v0.3.0/docs/public/guides/authoring/ai-assisted-authoring-with-repo-skills.md).
 Missing integrations must be reported, not invented or hidden in unrestricted shell.
 
 [Conversational authoring fixtures](tests/fixtures/conversational_authoring/README.md)
@@ -81,7 +81,7 @@ Use fresh disposable homes; historical signed packages do not validate these byt
 
 ## Setup and compatibility
 
-Use the **#128 build** and the matching admin binary. Plugin releases and pins
+Use `transist` and `transist-admin` from **v0.3.0**. Plugin releases and pins
 are independent; use the exact versions declared by each workflow. In governed
 mode, Cursor and Hotfix require signed approval before merge. In standalone
 mode they record a sign-off skip and continue.

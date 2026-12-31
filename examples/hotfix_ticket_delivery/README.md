@@ -36,8 +36,8 @@ set `EXPLANATION_JSON` to a file outside this package.
 The [historical Step 10 evidence](../../docs/history/revised-workflow-authoring-step-10.md) records
 two identical actual CLI reports and their portable Step 9 projection. Full JSON
 includes nested module steps, gates, bounds, authority and asset/contract digests.
-[The candidate snapshot](explanation.snapshot.json) records definition and
-projection hashes from two identical #128 explanations of `0.3.1` with six
+[The snapshot](explanation.snapshot.json) records definition and
+projection hashes reproduced by Transist v0.3.0 for workflow `0.3.1` with six
 installed plugins. [Historical release evidence](../../docs/compatibility.md)
 covers `0.2.4`, which had 30 blocked process calls under #117.
 Prompts and scripts remain opaque external behavior. An explanation is neither
@@ -54,7 +54,7 @@ recovers unfinished or failed cleanup; inspect saved state before using it.
 
 ## Prerequisites and authority
 
-- [#128 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
+- [Transist v0.3.0 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
   Use HTTPS Git remotes and exact pins including `freehand.cli@0.1.2`.
 - Real selected `git.cli`, `github.cli`, `github.copilot.cli`, `jira.rest` and
   `shell` packages. The GitHub package must include publication reconciliation;

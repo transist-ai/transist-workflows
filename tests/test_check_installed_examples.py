@@ -457,7 +457,8 @@ class InstalledCheckerTests(unittest.TestCase):
         """Both probes reject old, malformed, extra and unsuccessful output."""
         for identity in ("transist", "transist-admin"):
             for version, code, accepted in (
-                ("0.2.0", 0, True),
+                ("0.3.0", 0, True),
+                ("0.2.0", 0, False),
                 ("0.1.1", 0, False),
                 ("0.1.0", 0, False),
                 ("0.12.0", 0, False),
@@ -465,9 +466,9 @@ class InstalledCheckerTests(unittest.TestCase):
                 ("0.1.0\nextra", 0, False),
                 ("invalid", 0, False),
                 ("0.1.0", 1, False),
-                ("0.2.0-extra", 0, False),
-                ("0.2.0\nextra", 0, False),
-                ("0.2.0", 1, False),
+                ("0.3.0-extra", 0, False),
+                ("0.3.0\nextra", 0, False),
+                ("0.3.0", 1, False),
             ):
                 with self.subTest(identity=identity, version=version, code=code):
                     result = Mock(

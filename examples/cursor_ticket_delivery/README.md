@@ -32,8 +32,8 @@ two identical actual CLI reports and their portable Step 9 projection. Full JSON
 shows every nested action, gate, document connection, loop bound, authority request
 and pinned asset/contract digest. Model prompts and scripts remain opaque behavior;
 the explanation neither proves readiness nor authorizes execution.
-[The candidate snapshot](explanation.snapshot.json) records definition and
-projection hashes from two identical #128 explanations of `0.3.0` with six
+[The snapshot](explanation.snapshot.json) records definition and
+projection hashes reproduced by Transist v0.3.0 for workflow `0.3.0` with six
 installed plugins. [Historical release evidence](../../docs/compatibility.md)
 covers `0.1.8`, which had 43 blocked process calls under #117.
 
@@ -91,7 +91,7 @@ changes the candidate and blocks commit. The deployment must authorize its exact
 Docker endpoint, configuration, and registry access without bypassing the sandbox.
 The public example grants none of these resources.
 
-- Use [#128 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
+- Use [Transist v0.3.0 and proxy-compatible clients](../../docs/compatibility.md#client-prerequisites).
   Cursor Agent `2026.12.10-878bda3` fails the CONNECT Host check.
   Git requires HTTPS remotes. Keep `openspec_backend: cursor`.
   Workflow and module releases are versioned independently; format identifiers remain `v1`.

@@ -21,20 +21,33 @@ SPEC.loader.exec_module(runner)
 class EdgeRunnerTests(unittest.TestCase):
     """Test fail-closed decisions without starting any runtime or provider."""
 
-    def test_ready_report(self) -> None:
-        """Accept only complete passing readiness evidence."""
-        report = {
+    def live_report(self) -> dict:
+        """Return synthetic live evidence for the Edge model step."""
+        return {
             "schema": "transist.workflow_readiness.v1",
+            "workflow": runner.WORKFLOW,
+            "evaluation_mode": "live_readiness",
+            "validation_status": "passed",
             "status": "ready",
             "run_created": False,
-            "checks": [{"status": "passed"}],
+            "checks": [
+                {"status": "passed", "code": "secret_resolution", "step_path": "advise"}
+            ],
         }
+
+    def test_ready_report(self) -> None:
+        """Accept only complete passing readiness evidence."""
+        report = self.live_report()
         self.assertEqual(runner.readiness_report(json.dumps(report)), report)
         for field, value in (
             ("schema", "wrong"),
+            ("workflow", "other@0.2.1"),
+            ("evaluation_mode", "validation"),
+            ("validation_status", "failed"),
             ("status", "not_ready"),
             ("run_created", True),
             ("checks", []),
+            ("checks", [{"status": "passed"}]),
             ("checks", [{"status": "failed"}]),
         ):
             with self.subTest(field=field, value=value):
@@ -46,23 +59,22 @@ class EdgeRunnerTests(unittest.TestCase):
         deferred = {
             **report,
             "checks": [
+                *report["checks"],
                 {"status": "deferred_to_dispatch", "code": "input_schema"},
                 {"status": "deferred_to_dispatch", "code": "deferred_to_dispatch"},
             ],
         }
         runner.readiness_report(json.dumps(deferred))
-        for code in ("step_policy", "secret_resolution", "plugin_contract"):
+        for status, code in (
+            ("deferred_to_dispatch", "step_policy"),
+            ("deferred_to_dispatch", "secret_resolution"),
+            ("deferred_to_dispatch", "plugin_contract"),
+            ("deferred_to_preflight", "secret_value"),
+            ("not_evaluated", "secret_value"),
+        ):
+            checks = [*report["checks"], {"status": status, "code": code}]
             with self.assertRaises(RuntimeError):
-                runner.readiness_report(
-                    json.dumps(
-                        {
-                            **report,
-                            "checks": [
-                                {"status": "deferred_to_dispatch", "code": code}
-                            ],
-                        }
-                    )
-                )
+                runner.readiness_report(json.dumps({**report, "checks": checks}))
 
     def gate_state(self) -> dict:
         """Return the current runtime's blocked document review shape."""
@@ -171,14 +183,11 @@ class EdgeRunnerTests(unittest.TestCase):
                             "policy: {remote_secret_delivery: {process: false}}"
                         )
                     if args[:2] == ("workflows", "check"):
-                        return json.dumps(
-                            {
-                                "schema": "transist.workflow_readiness.v1",
-                                "status": "ready",
-                                "run_created": False,
-                                "checks": [{"status": "passed"}],
-                            }
-                        )
+                        if "--path" in args:
+                            self.assertNotIn("--live", args)
+                            return json.dumps({"valid": True})
+                        self.assertIn("--live", args)
+                        return json.dumps(self.live_report())
                     return json.dumps(self.gate_state())
 
                 arguments = [
@@ -198,8 +207,8 @@ class EdgeRunnerTests(unittest.TestCase):
                 ), patch.object(
                     runner.subprocess,
                     "run",
-                    return_value=subprocess.CompletedProcess([], 0, "transist 0.2.0\n"),
-                ), patch.object(
+                    return_value=subprocess.CompletedProcess([], 0, "transist 0.3.0\n"),
+                ) as version, patch.object(
                     runner.tempfile, "mkdtemp", return_value=str(root)
                 ), patch.object(
                     runner, "execute", side_effect=cli
@@ -225,6 +234,14 @@ class EdgeRunnerTests(unittest.TestCase):
                     policy.write_text(
                         json.dumps(runner.review_policy(workspace.resolve()))
                     )
+                    for wrong in ("0.2.0", "0.3.0-rc.1", "0.3.0\nextra"):
+                        version.return_value.stdout = f"transist {wrong}\n"
+                        with contextlib.redirect_stderr(
+                            io.StringIO()
+                        ), self.assertRaises(SystemExit):
+                            runner.main(arguments)
+                        self.assertFalse(calls)
+                    version.return_value.stdout = "transist 0.3.0\n"
                     self.assertEqual(runner.main(arguments), 0)
                     self.assertEqual(
                         yaml.safe_load((home / "config.yaml").read_text())["policy"][

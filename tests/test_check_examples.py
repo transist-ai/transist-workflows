@@ -300,6 +300,8 @@ class ExampleCheckerTests(unittest.TestCase):
             ["runs", "start"],
             ["plugins", "health"],
             ["workflows", "check", "--workflow", "sample@v1"],
+            ["workflows", "check", "--path", "workflow.yaml", "--live"],
+            ["workflows", "check", "--path", "workflow.yaml", "--output=report.json"],
         ):
             with patch.object(checker.subprocess, "run") as run:
                 with self.assertRaisesRegex(checker.CheckError, "nonstatic"):
@@ -313,6 +315,7 @@ class ExampleCheckerTests(unittest.TestCase):
         for status, code, allowed in (
             ("passed", "request_preparation", True),
             ("not_evaluated", "secret_value", True),
+            ("deferred_to_preflight", "secret_value", False),
             ("not_evaluated", "external_state", True),
             ("not_evaluated", "request_preparation", False),
             ("not_evaluated", "required_input", False),
@@ -438,7 +441,8 @@ class ExampleCheckerTests(unittest.TestCase):
         binary.write_text("fixture")
         binary.chmod(0o700)
         for output, code, success in (
-            (b"transist 0.2.0\n", 0, True),
+            (b"transist 0.3.0\n", 0, True),
+            (b"transist 0.2.0\n", 0, False),
             (b"transist 0.1.1\n", 0, False),
             (b"transist 0.1.0\n", 0, False),
             (b"transist 0.12.0\n", 0, False),
@@ -447,9 +451,9 @@ class ExampleCheckerTests(unittest.TestCase):
             (b"transist 0.1.0\nadditional text\n", 0, False),
             (b"malformed", 0, False),
             (b"transist 0.1.0\n", 1, False),
-            (b"transist 0.2.0-extra\n", 0, False),
-            (b"transist 0.2.0\nadditional text\n", 0, False),
-            (b"transist 0.2.0\n", 1, False),
+            (b"transist 0.3.0-extra\n", 0, False),
+            (b"transist 0.3.0\nadditional text\n", 0, False),
+            (b"transist 0.3.0\n", 1, False),
         ):
             result = subprocess.CompletedProcess([], code, output, b"")
             with patch.object(checker.subprocess, "run", return_value=result):

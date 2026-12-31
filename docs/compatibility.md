@@ -1,10 +1,18 @@
 # Public compatibility baseline
 
-Use the [runtime candidate](https://github.com/transist-ai/transist/tree/b6be8aba6f3b8125efd744f07c01492820b78560)
-and matching admin binary with the [plugin candidate](https://github.com/transist-ai/transist-plugins/tree/b031299b14b855a5542878a594495f7c2c5da590).
-The runtime reports `0.2.0` like the older release. Check the revision.
+Use `transist` and `transist-admin` from [v0.3.0](https://github.com/transist-ai/transist/releases/tag/v0.3.0).
+Both must report `0.3.0`. CI builds the release commit and checks out the
+plugin catalog by its full commit ID:
+
+| Component | Exact commit |
+| --- | --- |
+| [Runtime and admin](https://github.com/transist-ai/transist/commit/7e6ee5322efc0b383254d3408c98c4bda722d102) | `7e6ee5322efc0b383254d3408c98c4bda722d102` |
+| [Plugin catalog](https://github.com/transist-ai/transist-plugins/commit/7a02606b62e7cf469edeca8c2e8c968e9457237b) | `7a02606b62e7cf469edeca8c2e8c968e9457237b` |
+
 Managed connections now have a default limit of 32 per attempt. A blocked
 optional request no longer overrides a successful plugin result.
+
+### Historical compatibility evidence
 
 The earlier #128 macOS check used 12 exact plugin payloads, including the
 final Jira attachment change, across all four examples and three authoring
@@ -19,7 +27,7 @@ rebuilds can differ in Mach-O UUID, build ID or ad-hoc signature.
 process and MCP destination allowlists. Builds with #117 block Edge fault
 advisory, Agent plugin canary, Cursor ticket delivery and Hotfix ticket
 delivery at their previous revisions. Neither older build supports these
-managed sources. See the [offline migration check](validation.md#managed-network-candidate).
+managed sources. See the [offline checks](validation.md#managed-network-checks).
 
 | Component | Role | Exact commit |
 | --- | --- | --- |
@@ -39,6 +47,8 @@ twice with six pinned plugins each. Historical projection SHA-256 values:
 The earlier Edge `0.1.1` and Canary `0.2.3` projections also predate
 managed networking. These checks did not run workflows.
 
+### Version and package boundaries
+
 The initial maintained workflow/module releases and exact plugin pins are `0.1.0`.
 After publication, each workflow and module may advance independently using SemVer
 (`MAJOR.MINOR.PATCH`, optionally with prerelease and build metadata). Plugin pins
@@ -51,7 +61,7 @@ preceding bundle and home for recovery. This repository distributes unsigned
 authored source, not signed bundles. See [scripts/README.md](../scripts/README.md)
 for validation.
 
-Start candidate runs in fresh homes with newly reviewed packages. Keep each previous
+Start new runs in fresh homes with reviewed packages. Keep each previous
 runtime binary, home and bundle together for unfinished runs and rollback.
 Rollback does not undo external effects.
 
@@ -66,7 +76,7 @@ The following pins describe the current checked-in examples, not future releases
 
 ### Managed dispatch platforms
 
-[Managed network policy](https://github.com/transist-ai/transist/blob/b6be8aba6f3b8125efd744f07c01492820b78560/docs/public/reference/network-policy.md#host-and-client-requirements)
+[Managed network policy](https://github.com/transist-ai/transist/blob/v0.3.0/docs/public/reference/network-policy.md#host-and-client-requirements)
 supports only:
 
 - **Apple Silicon macOS** with `sandbox-exec`.
@@ -79,7 +89,7 @@ ARM64 and Linux ARM64 fixture gate predates this mode. Unsupported hosts
 fail closed. The [hosted GNU job](https://github.com/transist-ai/transist/actions/runs/52285818627/job/161699252170)
 at `70aafeb` failed because Bubblewrap could not mount `/proc`. The follow-up
 `cc127a6` changes CI only. See [#128 checks](https://github.com/transist-ai/transist/pull/128/checks)
-for current results.
+for the historical follow-up.
 
 ### Client prerequisites
 
@@ -91,7 +101,7 @@ set to both `0` and `1`. Require a compliant client that includes the port.
 The earlier OpenCode CLI probe did not reach a verified tunnel. The canary
 now uses the embedded SDK with tools denied. See the [canary setup](../examples/ai_agent_plugins_canary/README.md).
 
-The candidate native model and Jira clients use the managed connector.
+The pinned native model and Jira clients use the managed connector.
 External CLIs and descendants must honor the fresh `HTTPS_PROXY`/`https_proxy`
 environment, send HTTP/1.1 CONNECT with matching Host and preemptive Basic
 authentication, wait for 200, then send matching visible TLS SNI and verify
@@ -108,7 +118,7 @@ set `GIT_HTTP_PROXY_AUTHMETHOD=basic` for managed Git. Local rejecting-peer
 probes covered Git 2.53.0 with that setting and `gh api` 2.86.0 only.
 Keep checkout hooks, LFS, commit hooks and project verification offline;
 preload objects and dependencies. Cursor OpenSpec uses the Cursor backend.
-The candidate requires signed packages for governed installation.
+Governed installation requires signed packages.
 
 The canary's `openai.compatible` defaults to `https://openrouter.ai/api/v1`
 and also allows `https://api.openai.com/v1`. Set `OPENAI_COMPATIBLE_API_KEY`
@@ -121,7 +131,7 @@ They dispatch no workflow. The fast Ubuntu CI job runs the separate static
 checker. The macOS ARM64 PR job tests Cursor verification routing and one
 installed retry; the full export suite is manual. See [validation](validation.md).
 
-Candidate installed checks require isolated Python 3.11, real Go and the
+Installed checks require isolated Python 3.11, real Go and the
 platform prerequisites above. Linux namespace fixtures
 need a dedicated privileged controller and root-owned source copies. macOS fixture
 paths must be canonical and sandbox-visible, outside protected system temp roots.

@@ -46,6 +46,11 @@ INVENTORY = {
     "ai_agent_plugins_canary": "seven real installed participants + fake providers",
     "cursor_ticket_delivery": "full installed delivery graph + deterministic providers",
     "hotfix_ticket_delivery": "full installed hotfix graph + deterministic providers",
+    "device_health": "installed read-only health checks on two simulated devices",
+    "device_diagnostics": "installed healthy and failed diagnostic routes",
+    "device_approval": "installed synthetic restart approval and rejection",
+    "device_recovery": "installed approval and same-run verification retry",
+    "device_evidence": "installed report retained after device changes",
 }
 TEXT = "  diagnostic café\r\nsecond line ☃\n\n"
 ANSWER = "AI agent plugin canary: OK."
@@ -407,6 +412,8 @@ def provider() -> Iterator[http.server.ThreadingHTTPServer]:
 class Driver:
     """Retain one isolated installed home and bounded CLI transcript per fixture."""
 
+    command_timeout = 90
+
     def __init__(
         self,
         binary: Path,
@@ -461,7 +468,7 @@ class Driver:
             env=self.env,
             capture_output=True,
             text=True,
-            timeout=90,
+            timeout=self.command_timeout,
         )
         self.sequence += 1
         try:
@@ -581,20 +588,22 @@ class Driver:
             self.cli("workflows", "install", "--package", str(package), "--approve")
         return f"{name}@{flow['version']}"
 
-    def explanation(self, workflow: Path) -> None:
+    def explanation(self, workflow: Path) -> dict:
         """Check the portable snapshot against two real deterministic CLI reports."""
         reports = [
             self.cli("workflows", "explain", "--path", str(workflow)).stdout
             for _ in range(2)
         ]
         require(reports[0] == reports[1], "CLI explanation is not deterministic")
-        snapshot = render(json.loads(reports[0]))
+        report = json.loads(reports[0])
+        snapshot = render(report)
         (self.root / "explanation.json").write_text(reports[0])
         (self.root / "explanation.txt").write_text(snapshot)
         require(
             snapshot == (workflow.parent / "explanation.txt").read_text(),
             "generated explanation differs from checked-in snapshot",
         )
+        return report
 
     def start(self, reference: str, name: str, inputs: dict) -> dict:
         """Require live readiness before creating an installed fixture run."""
@@ -1193,6 +1202,22 @@ def main(argv: list[str] | None = None) -> int:
                         name,
                         signoff_admin=None if args.standalone_only else admin,
                     )
+            elif name == "device_health":
+                from installed_device import health
+
+                health(binary, args.plugins_dir, base.resolve())
+            elif name in {"device_diagnostics", "device_approval"}:
+                from installed_device import approval, diagnostics
+
+                {"device_diagnostics": diagnostics, "device_approval": approval}[name](
+                    binary, args.plugins_dir, base.resolve()
+                )
+            elif name in {"device_recovery", "device_evidence"}:
+                from installed_device_recovery import evidence, recovery
+
+                {"device_recovery": recovery, "device_evidence": evidence}[name](
+                    binary, args.plugins_dir, base.resolve()
+                )
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
                     binary, args.plugins_dir, base.resolve()

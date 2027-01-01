@@ -16,6 +16,11 @@ EXAMPLES = {
     "edge_fault_advisory",
     "ai_agent_plugins_canary",
     "cursor_ticket_delivery",
+    "device_health",
+    "device_diagnostics",
+    "device_approval",
+    "device_recovery",
+    "device_evidence",
     "hotfix_ticket_delivery",
 }
 ROOT_FILES = {
@@ -28,6 +33,7 @@ ROOT_FILES = {
 }
 DOC_FILES = {
     "docs/compatibility.md",
+    "docs/device-showcase.md",
     "docs/governed-use.md",
     "docs/validation.md",
     "docs/publication.md",

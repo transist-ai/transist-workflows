@@ -800,6 +800,21 @@ FIXTURE_POLICIES = {
     "cursor_ticket_delivery": (
         "ae857d69b3114804591dd9731fc6c6a715392483eb9fe5aacadf2df3a4ee757a"
     ),
+    "device_health": (
+        "742745f598c8fc54d491def3ac1b8f2fbec93b244d06cad8c42a402701a70778"
+    ),
+    "device_diagnostics": (
+        "053567792132f6bd5f0069599e2699f8f46cee5fcdbef88878b45e434b275dcb"
+    ),
+    "device_approval": (
+        "58c27c807bd41768224b0fb484bb05dd58e7dc02b1d105c94b2a1ca566f81cb0"
+    ),
+    "device_recovery": (
+        "cb1b5645378e92c5ee0a4c108907e9621de1e23bb93fdb2cb0a03d105e3922a6"
+    ),
+    "device_evidence": (
+        "99175ff843c0571df88fb9c47774c31acf6327057f4931f108e3eb952a57e232"
+    ),
     "edge_fault_advisory": (
         "a74978847e26593088c2cfc39bbce235feb5f6e32157abcb58b7cd4ab431cd0c"
     ),
@@ -968,7 +983,7 @@ def check_version(binary: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Validate four public examples and report sanitized static outcomes."""
+    """Validate public examples and report sanitized static outcomes."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transist", required=True, type=Path)
     parser.add_argument("--plugins-dir", required=True, type=Path)

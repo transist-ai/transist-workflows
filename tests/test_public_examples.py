@@ -14,6 +14,17 @@ import check_examples as checker  # noqa: E402
 class PublicExamplesTests(unittest.TestCase):
     """Guard self-contained examples without any adapters or service credentials."""
 
+    def test_device_plugin_revision_matches_ci_and_docs(self) -> None:
+        """Keep the published Device source revision aligned across surfaces."""
+        revision = "16ad782e9cfc5f198b7e0376b8d91704e623bf4b"
+        ci = yaml.safe_load((ROOT / ".github/workflows/validate.yml").read_text())
+        self.assertEqual(
+            ci["jobs"]["cursor-acceptance"]["env"]["PLUGINS_REV"], revision
+        )
+        for path in ("docs/compatibility.md", "docs/device-showcase.md"):
+            with self.subTest(path=path):
+                self.assertIn(revision, (ROOT / path).read_text())
+
     def test_all_examples_have_consistent_graphs(self) -> None:
         """Every catalog entry has a valid asset graph and fictitious input sample."""
         for name in sorted(checker.EXAMPLES):
@@ -38,6 +49,121 @@ class PublicExamplesTests(unittest.TestCase):
                     if value.get("required") and "default" not in value
                 }
                 self.assertTrue(required.issubset(sample))
+
+    def test_device_health_inventory_and_authority(self) -> None:
+        """Keep the one-action example read-only and bound to its required input."""
+        example = ROOT / "examples/device_health"
+        self.assertIn(example.name, checker.EXAMPLES)
+        self.assertIn(example.name, checker.FIXTURE_POLICIES)
+        definition, pins, actions = checker.inspect_graph(example / "workflow.yaml")
+        self.assertEqual(definition["version"], "0.1.0")
+        self.assertEqual(pins, {"device": "0.1.0"})
+        self.assertEqual(actions, ["process:device/health"])
+        self.assertEqual(set(definition["inputs"]), {"repo_path"})
+        self.assertEqual(definition["inputs"]["repo_path"]["type"], "string")
+        self.assertIs(definition["inputs"]["repo_path"]["required"], True)
+        self.assertEqual(
+            definition["workspace"],
+            {"path": "{{inputs.repo_path}}", "access": "read_only"},
+        )
+        self.assertNotIn("filesystem_policy", definition)
+        self.assertEqual(definition["steps"][0]["with"], {})
+        self.assertFalse(definition.get("cleanup"))
+
+    def test_device_step_four_inventory_and_authority(self) -> None:
+        """Pin the authored routes and reviewed fixture authority."""
+        for name, access, actions in (
+            ("device_diagnostics", "read_only", ["health", "diagnose"]),
+            (
+                "device_approval",
+                "full",
+                ["diagnose", "restart_service", "verify_health"],
+            ),
+        ):
+            with self.subTest(example=name):
+                self.assertIn(name, checker.EXAMPLES)
+                self.assertRegex(checker.FIXTURE_POLICIES[name], r"^[0-9a-f]{64}$")
+                flow, pins, actual = checker.inspect_graph(
+                    ROOT / "examples" / name / "workflow.yaml"
+                )
+                self.assertEqual(flow["version"], "0.1.0")
+                self.assertEqual(pins, {"device": "0.1.0"})
+                self.assertEqual(
+                    actual, sorted(f"process:device/{action}" for action in actions)
+                )
+                self.assertEqual(
+                    flow["workspace"],
+                    {"path": "{{inputs.repo_path}}", "access": access},
+                )
+                for step in flow["steps"]:
+                    if "uses" in step:
+                        self.assertEqual(step["network"], {"mode": "none"})
+        diagnostics = checker.load_yaml(
+            ROOT / "examples/device_diagnostics/workflow.yaml"
+        )
+        route = diagnostics["steps"][1]["if"]
+        self.assertEqual(route["guard"], "steps.health.out.healthy == true")
+        self.assertEqual(route["then"], [{"ref": "healthy_path"}])
+        self.assertEqual(route["else"], [{"ref": "diagnose"}])
+        self.assertEqual(diagnostics["steps"][-1]["id"], "finish")
+        approval = checker.load_yaml(ROOT / "examples/device_approval/workflow.yaml")
+        steps = {step["id"]: step for step in approval["steps"]}
+        self.assertEqual(steps["approval"]["control"], "control.gate.manual")
+        self.assertEqual(steps["approval"]["with"], {"gate_id": "restart"})
+        self.assertEqual(
+            steps["restart_service"]["with"], {"service": "synchronization"}
+        )
+        for name in ("diagnose", "verify_health"):
+            self.assertEqual(
+                steps[name]["filesystem_policy"]["workspace_access"],
+                {"mode": "read_only"},
+            )
+
+    def test_device_step_five_inventory_and_authority(self) -> None:
+        """Pin the recovery and evidence actions, workspace, gate, and policies."""
+        self.assertEqual(
+            {name for name in checker.FIXTURE_POLICIES if ":" not in name},
+            checker.EXAMPLES,
+        )
+        for name, access, actions in (
+            (
+                "device_recovery",
+                "full",
+                ["diagnose", "restart_service", "verify_health", "report"],
+            ),
+            ("device_evidence", "read_only", ["diagnose", "report"]),
+        ):
+            with self.subTest(example=name):
+                self.assertIn(name, checker.EXAMPLES)
+                self.assertRegex(checker.FIXTURE_POLICIES[name], r"^[0-9a-f]{64}$")
+                flow, pins, actual = checker.inspect_graph(
+                    ROOT / "examples" / name / "workflow.yaml"
+                )
+                self.assertEqual(flow["version"], "0.1.0")
+                self.assertEqual(pins, {"device": "0.1.0"})
+                self.assertEqual(
+                    actual, sorted(f"process:device/{action}" for action in actions)
+                )
+                self.assertEqual(
+                    flow["workspace"],
+                    {"path": "{{inputs.repo_path}}", "access": access},
+                )
+                self.assertFalse(flow.get("cleanup"))
+                for step in flow["steps"]:
+                    if "uses" in step:
+                        self.assertEqual(step["network"], {"mode": "none"})
+        recovery = checker.load_yaml(ROOT / "examples/device_recovery/workflow.yaml")
+        steps = {step["id"]: step for step in recovery["steps"]}
+        self.assertEqual(steps["approval"]["control"], "control.gate.manual")
+        self.assertEqual(steps["approval"]["with"], {"gate_id": "restart"})
+        self.assertEqual(
+            steps["restart_service"]["with"], {"service": "synchronization"}
+        )
+        for name in ("diagnose", "verify_health", "report"):
+            self.assertEqual(
+                steps[name]["filesystem_policy"]["workspace_access"],
+                {"mode": "read_only"},
+            )
 
     def _offline_modules(self, name: str, extra: set[str]) -> dict[str, str]:
         """Check the delivery boundary and return versions of narrowed modules."""
@@ -684,7 +810,26 @@ class PublicExamplesTests(unittest.TestCase):
             *sorted((ROOT / "examples").rglob("workflow.yaml")),
             *sorted((ROOT / "tests/fixtures").rglob("workflow.yaml")),
         ]
-        self.assertEqual(len(roots), 7)
+        self.assertEqual(
+            {str(path.relative_to(ROOT)) for path in roots},
+            {
+                "examples/ai_agent_plugins_canary/workflow.yaml",
+                "examples/cursor_ticket_delivery/workflow.yaml",
+                "examples/device_approval/workflow.yaml",
+                "examples/device_diagnostics/workflow.yaml",
+                "examples/device_evidence/workflow.yaml",
+                "examples/device_health/workflow.yaml",
+                "examples/device_recovery/workflow.yaml",
+                "examples/edge_fault_advisory/workflow.yaml",
+                "examples/hotfix_ticket_delivery/workflow.yaml",
+                "tests/fixtures/conversational_authoring/"
+                "approved_draft_publication/workflow.yaml",
+                "tests/fixtures/conversational_authoring/"
+                "diagnostic_advisory/workflow.yaml",
+                "tests/fixtures/conversational_authoring/"
+                "two_approval_revision/workflow.yaml",
+            },
+        )
         for path in roots:
             with self.subTest(workflow=str(path.relative_to(ROOT))):
                 document = checker.load_yaml(path)

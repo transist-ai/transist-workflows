@@ -1,0 +1,13 @@
+Workflow: device_evidence@0.1.0
+Definition: 4145b1cf2a8db8681af33aff6f83a601cc7a19d1d39a1b07c49b3b6a88d273b2
+Static explanation; authority requested, not granted; external behavior opaque.
+Pins: device@0.1.0 (resolved)
+Inputs: repo_path=missing
+Workspace: {"access":"read_only","path":"{{inputs.repo_path}}"}
+Root network: null
+Documents: {}
+root/steps/diagnose: process:device/diagnose [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem=null secrets=[]
+root/steps/report: process:device/report [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem=null secrets=[]
+Cleanup: []

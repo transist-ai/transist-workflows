@@ -7,7 +7,10 @@ plugin catalog by its full commit ID:
 | Component | Exact commit |
 | --- | --- |
 | [Runtime and admin](https://github.com/transist-ai/transist/commit/7e6ee5322efc0b383254d3408c98c4bda722d102) | `7e6ee5322efc0b383254d3408c98c4bda722d102` |
-| [Plugin catalog](https://github.com/transist-ai/transist-plugins/commit/7a02606b62e7cf469edeca8c2e8c968e9457237b) | `7a02606b62e7cf469edeca8c2e8c968e9457237b` |
+| [Plugin catalog](https://github.com/transist-ai/transist-plugins/commit/16ad782e9cfc5f198b7e0376b8d91704e623bf4b) | `16ad782e9cfc5f198b7e0376b8d91704e623bf4b` |
+
+CI and the [showcase guide](device-showcase.md) use this same plugin revision.
+See [validation](validation.md) for recorded checks.
 
 Managed connections now have a default limit of 32 per attempt. A blocked
 optional request no longer overrides a successful plugin result.
@@ -73,6 +76,7 @@ The following pins describe the current checked-in examples, not future releases
 | `ai_agent_plugins_canary@0.3.4` | `anthropic`, `openai.compatible`, `opencode.cli` at `0.2.1`; `cursor.cli` at `0.1.1`; `freehand.cli`, `ollama.cli` at `0.1.2`; `github.copilot.cli` at `0.1.0` |
 | `cursor_ticket_delivery@0.3.0` | `git.cli` at `0.2.1`; `jira.rest` at `0.2.0`; `cursor.cli` and `openspec` at `0.1.1`; `github.cli`, `shell` at `0.1.0` |
 | `hotfix_ticket_delivery@0.3.1` | `git.cli` at `0.2.1`; `freehand.cli` at `0.1.2`; `jira.rest` at `0.2.0`; `github.cli`, `github.copilot.cli`, `shell` at `0.1.0` |
+| Five `device_*@0.1.0` examples | `device` at `0.1.0` |
 
 ### Managed dispatch platforms
 
@@ -128,8 +132,9 @@ change. Historical five-provider receipts do not validate this revision.
 Workflow YAML is authoritative. Source checks install selected contracts in fresh
 disposable homes and may build the Ollama adapter using a real Go toolchain.
 They dispatch no workflow. The fast Ubuntu CI job runs the separate static
-checker. The macOS ARM64 PR job tests Cursor verification routing and one
-installed retry; the full export suite is manual. See [validation](validation.md).
+checker. The macOS ARM64 PR job tests Cursor verification routing, one
+installed retry and the five Device examples; the full export suite is manual.
+See [validation](validation.md) for recorded checks.
 
 Installed checks require isolated Python 3.11, real Go and the
 platform prerequisites above. Linux namespace fixtures

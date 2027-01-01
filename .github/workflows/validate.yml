@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 60 }}
     env:
       RUNTIME_REV: 7e6ee5322efc0b383254d3408c98c4bda722d102 # v0.3.0
-      PLUGINS_REV: 7a02606b62e7cf469edeca8c2e8c968e9457237b
+      PLUGINS_REV: 16ad782e9cfc5f198b7e0376b8d91704e623bf4b
       PEER_HELPER_SHA256: b6ba54b84c042a9286f637fa4adc39756dfe0a899dd17d362f61c9c4e6016f44
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -152,6 +152,21 @@ jobs:
           python3 -B scripts/check_installed_examples.py --example cursor_ticket_delivery --retry-only \
             --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" --plugins-dir "$ACCEPTANCE_ROOT/plugins" \
             --fixture-base "$GITHUB_WORKSPACE/tmp"
+      - name: Validate installed device examples
+        if: github.event_name == 'pull_request'
+        env:
+          ACCEPTANCE_ROOT: ${{ runner.temp }}/cursor-acceptance
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/tmp"
+          fixture_base=$(mktemp -d "$GITHUB_WORKSPACE/tmp/device-fixtures.XXXXXX")
+          fixture_base=$(cd "$fixture_base" && pwd -P)
+          examples=(--example device_health --example device_diagnostics --example device_approval
+                    --example device_recovery --example device_evidence)
+          python3 -B scripts/check_examples.py --fixture-policy --transist "$TRANSIST_BIN" \
+            --plugins-dir "$ACCEPTANCE_ROOT/plugins" --home-base "$fixture_base" "${examples[@]}"
+          python3 -B scripts/check_installed_examples.py --transist "$TRANSIST_BIN" --admin-bin "$ADMIN_BIN" \
+            --plugins-dir "$ACCEPTANCE_ROOT/plugins" --fixture-base "$fixture_base" "${examples[@]}"
       - name: Provide canary CLI prerequisites
         if: github.event_name == 'workflow_dispatch'
         env:

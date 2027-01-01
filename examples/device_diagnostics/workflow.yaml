@@ -1,0 +1,32 @@
+schema: transist.flow.v1
+id: device_diagnostics
+version: 0.1.0
+plugins:
+  device: 0.1.0
+inputs:
+  repo_path:
+    type: string
+    required: true
+    description: Absolute path to a disposable simulated device workspace.
+workspace:
+  path: "{{inputs.repo_path}}"
+  access: read_only
+steps:
+  - id: health
+    uses: process:device/health
+    network: {mode: none}
+    with: {}
+  - id: route
+    control: control.noop
+    if:
+      guard: 'steps.health.out.healthy == true'
+      then: [{ref: healthy_path}]
+      else: [{ref: diagnose}]
+  - id: healthy_path
+    control: control.noop
+  - id: diagnose
+    uses: process:device/diagnose
+    network: {mode: none}
+    with: {}
+  - id: finish
+    control: control.noop

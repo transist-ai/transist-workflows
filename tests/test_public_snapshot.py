@@ -36,7 +36,7 @@ class SnapshotTests(unittest.TestCase):
         return gate.check_file(self.root, relative, {relative})
 
     def test_public_allowlist(self) -> None:
-        """Allow the agreed root files, future documents, and four example trees."""
+        """Allow the agreed root files, future documents, and example trees."""
         names = [
             "README.md",
             "CONTRIBUTING.md",
@@ -57,6 +57,18 @@ class SnapshotTests(unittest.TestCase):
             ".github/workflows/main-dco.yml",
             "scripts/check.py",
             "tests/test_gate.py",
+            "examples/device_health/README.md",
+            "examples/device_health/workflow.yaml",
+            "examples/device_health/inputs.example.yaml",
+            "examples/device_health/explanation.txt",
+            "examples/device_diagnostics/workflow.yaml",
+            "examples/device_diagnostics/explanation.txt",
+            "examples/device_approval/workflow.yaml",
+            "examples/device_approval/explanation.txt",
+            "examples/device_recovery/workflow.yaml",
+            "examples/device_recovery/explanation.txt",
+            "examples/device_evidence/workflow.yaml",
+            "examples/device_evidence/explanation.txt",
         ]
         names += [f"examples/{name}/inputs.example.yaml" for name in gate.EXAMPLES]
         for name in names:

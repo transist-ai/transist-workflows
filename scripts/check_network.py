@@ -28,6 +28,22 @@ FIXTURES = {
 }
 # Managed count and SHA-256 of every expanded call, including offline actions.
 KNOWN = {
+    "device_recovery": (
+        0,
+        "584a99f9949dce4db1c707ac837ea37e6a9e1564c19bb2ba2cad925d84c073af",
+    ),
+    "device_evidence": (
+        0,
+        "986467a29c245461aa4a33f3f52c85c614a3dd6de34bb2934b13ae0032f8e9b0",
+    ),
+    "device_diagnostics": (
+        0,
+        "4fdfc2902ff1fbc78c46e5ee4b04d2b177ad5d1157c613657fd9d6e5e0c857fb",
+    ),
+    "device_approval": (
+        0,
+        "e6445174474dbef5f38e4de232ff372edfb898b2a2a2e727773068d718498d01",
+    ),
     "ai_agent_plugins_canary": (
         6,
         "47dfb2ee85014f56124b94afa969bac41ecbbe99beeeaf40b55d6ab58db1d541",
@@ -35,6 +51,10 @@ KNOWN = {
     "cursor_ticket_delivery": (
         35,
         "9583fee05d4cd5f7be1fe2de1ea1f752d71cfe2064422f63a3dfd2fe4d8500dc",
+    ),
+    "device_health": (
+        0,
+        "d2cad403ef6d227f85c9a441ac360c27551cad02f936f6fda4a9de1d73bfe328",
     ),
     "edge_fault_advisory": (
         1,

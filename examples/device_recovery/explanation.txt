@@ -1,0 +1,20 @@
+Workflow: device_recovery@0.1.0
+Definition: 55727b96ce5995ec05dcaa4f52458a4fa8ce2a3033c1d28ce74274904bf8b0ed
+Static explanation; authority requested, not granted; external behavior opaque.
+Pins: device@0.1.0 (resolved)
+Inputs: repo_path=missing
+Workspace: {"access":"full","path":"{{inputs.repo_path}}"}
+Root network: null
+Documents: {}
+root/steps/diagnose: process:device/diagnose [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem={"workspace_access":{"mode":"read_only"}} secrets=[]
+root/steps/approval: control.gate.manual [kernel_control]
+  network=null filesystem=null secrets=[]
+  gate={"decision_state":"not_created","gate_id":"restart","kind":"feedback","review_documents":[],"revision_state":"not_created"}
+root/steps/restart_service: process:device/restart_service [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem=null secrets=[]
+root/steps/verify_health: process:device/verify_health [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem={"workspace_access":{"mode":"read_only"}} secrets=[]
+root/steps/report: process:device/report [opaque_external_action]
+  network={"max_redirects":0,"mode":"none","tls_required":false} filesystem={"workspace_access":{"mode":"read_only"}} secrets=[]
+Cleanup: []

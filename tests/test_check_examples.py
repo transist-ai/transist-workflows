@@ -587,11 +587,13 @@ class ExampleCheckerTests(unittest.TestCase):
             output = io.StringIO()
             with contextlib.redirect_stderr(output):
                 self.assertEqual(checker.main(arguments), 1)
-            self.assertEqual(validate.call_count, 7)
-            self.assertEqual(output.getvalue().count("incomplete"), 7)
+            self.assertEqual(validate.call_count, 9)
+            self.assertEqual(output.getvalue().count("incomplete"), 9)
             self.assertIn("device_health: incomplete", output.getvalue())
             self.assertIn("device_diagnostics: incomplete", output.getvalue())
             self.assertIn("device_approval: incomplete", output.getvalue())
+            self.assertIn("device_recovery: incomplete", output.getvalue())
+            self.assertIn("device_evidence: incomplete", output.getvalue())
 
     def test_cleanup_actions_and_assets_are_checked(self) -> None:
         """Cleanup cannot introduce an unpinned action or an unchecked prompt asset."""

@@ -1,0 +1,22 @@
+schema: transist.flow.v1
+id: device_evidence
+version: 0.1.0
+plugins:
+  device: 0.1.0
+inputs:
+  repo_path:
+    type: string
+    required: true
+    description: Absolute path to a disposable simulated device workspace.
+workspace:
+  path: "{{inputs.repo_path}}"
+  access: read_only
+steps:
+  - id: diagnose
+    uses: process:device/diagnose
+    network: {mode: none}
+    with: {}
+  - id: report
+    uses: process:device/report
+    network: {mode: none}
+    with: {}

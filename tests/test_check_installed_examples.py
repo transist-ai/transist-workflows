@@ -13,10 +13,11 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_installed_examples as checker  # noqa: E402
+from check_public_snapshot import EXAMPLES  # noqa: E402
 import installed_delivery as delivery  # noqa: E402
 from installed_delivery import (  # noqa: E402
     INSTRUCTION_SOURCE,
@@ -493,6 +494,8 @@ class InstalledCheckerTests(unittest.TestCase):
                 "device_health",
                 "device_diagnostics",
                 "device_approval",
+                "device_recovery",
+                "device_evidence",
             },
         )
         self.assertEqual(
@@ -510,7 +513,12 @@ class InstalledCheckerTests(unittest.TestCase):
             checker.select(["device_diagnostics", "device_approval"]),
             ["device_diagnostics", "device_approval"],
         )
+        self.assertEqual(
+            checker.select(["device_recovery", "device_evidence"]),
+            ["device_recovery", "device_evidence"],
+        )
         self.assertTrue(all(checker.INVENTORY.values()))
+        self.assertEqual(set(checker.INVENTORY), EXAMPLES)
         with self.assertRaises(checker.CheckError):
             checker.select(["unmaintained"])
 
@@ -731,7 +739,11 @@ class InstalledCheckerTests(unittest.TestCase):
                 "installed_device.diagnostics"
             ) as diagnostics, patch(
                 "installed_device.approval"
-            ) as approval:
+            ) as approval, patch(
+                "installed_device_recovery.recovery"
+            ) as recovery, patch(
+                "installed_device_recovery.evidence"
+            ) as evidence:
                 self.assertEqual(
                     checker.main(args + ["--example", "edge_fault_advisory"] * 2), 0
                 )
@@ -740,6 +752,8 @@ class InstalledCheckerTests(unittest.TestCase):
                 device.assert_not_called()
                 diagnostics.assert_not_called()
                 approval.assert_not_called()
+                recovery.assert_not_called()
+                evidence.assert_not_called()
                 self.assertEqual(checker.main(args), 0)
                 authoring.assert_called_once()
                 self.assertEqual(edge.call_count, 2)
@@ -751,6 +765,12 @@ class InstalledCheckerTests(unittest.TestCase):
                     Path("/bin/sh"), Path(directory), Path(directory).resolve()
                 )
                 approval.assert_called_once_with(
+                    Path("/bin/sh"), Path(directory), Path(directory).resolve()
+                )
+                recovery.assert_called_once_with(
+                    Path("/bin/sh"), Path(directory), Path(directory).resolve()
+                )
+                evidence.assert_called_once_with(
                     Path("/bin/sh"), Path(directory), Path(directory).resolve()
                 )
                 self.assertEqual(
@@ -781,16 +801,41 @@ class InstalledCheckerTests(unittest.TestCase):
                 self.assertEqual(device.call_count, 1)
                 self.assertEqual(diagnostics.call_count, 1)
                 self.assertEqual(approval.call_count, 1)
+                self.assertEqual(recovery.call_count, 1)
+                self.assertEqual(evidence.call_count, 1)
                 delivery.reset_mock()
                 self.assertEqual(checker.main(args + ["--standalone-only"]), 0)
                 self.assertEqual(authoring.call_count, 2)
                 self.assertEqual(device.call_count, 2)
                 self.assertEqual(diagnostics.call_count, 2)
                 self.assertEqual(approval.call_count, 2)
+                expected_call = call(
+                    Path("/bin/sh"), Path(directory), Path(directory).resolve()
+                )
+                self.assertEqual(recovery.call_args_list, [expected_call] * 2)
+                self.assertEqual(evidence.call_args_list, [expected_call] * 2)
                 self.assertEqual(
                     [call.kwargs for call in delivery.call_args_list],
                     [{"signoff_admin": None}, {"signoff_admin": None}],
                 )
+                self.assertEqual(
+                    checker.main(args + ["--example", "device_recovery"] * 2), 0
+                )
+                self.assertEqual(recovery.call_args_list, [expected_call] * 3)
+                self.assertEqual(evidence.call_args_list, [expected_call] * 2)
+                self.assertEqual(
+                    checker.main(
+                        args + ["--standalone-only", "--example", "device_evidence"]
+                    ),
+                    0,
+                )
+                self.assertEqual(recovery.call_args_list, [expected_call] * 3)
+                self.assertEqual(evidence.call_args_list, [expected_call] * 3)
+                self.assertEqual(device.call_count, 2)
+                self.assertEqual(diagnostics.call_count, 2)
+                self.assertEqual(approval.call_count, 2)
+                self.assertEqual(authoring.call_count, 2)
+                self.assertEqual(delivery.call_count, 2)
                 delivery.side_effect = checker.CheckError("required fixture failed")
                 self.assertEqual(
                     checker.main(args + ["--example", "cursor_ticket_delivery"]), 1
@@ -799,6 +844,13 @@ class InstalledCheckerTests(unittest.TestCase):
                 device.side_effect = checker.CheckError("device fixture failed")
                 self.assertEqual(checker.main(args + ["--example", "device_health"]), 1)
                 device.side_effect = None
+                for name, runner in (
+                    ("device_recovery", recovery),
+                    ("device_evidence", evidence),
+                ):
+                    runner.side_effect = checker.CheckError("device fixture failed")
+                    self.assertEqual(checker.main(args + ["--example", name]), 1)
+                    runner.side_effect = None
                 authoring.side_effect = checker.CheckError("authoring fixture failed")
                 self.assertEqual(checker.main(args), 1)
 

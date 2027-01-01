@@ -1,0 +1,41 @@
+schema: transist.flow.v1
+id: device_recovery
+version: 0.1.0
+plugins:
+  device: 0.1.0
+inputs:
+  repo_path:
+    type: string
+    required: true
+    description: Absolute path to a disposable simulated device workspace.
+workspace:
+  path: "{{inputs.repo_path}}"
+  access: full
+steps:
+  - id: diagnose
+    uses: process:device/diagnose
+    filesystem_policy:
+      workspace_access: {mode: read_only}
+    network: {mode: none}
+    with: {}
+  - id: approval
+    control: control.gate.manual
+    with:
+      gate_id: restart
+  - id: restart_service
+    uses: process:device/restart_service
+    network: {mode: none}
+    with:
+      service: synchronization
+  - id: verify_health
+    uses: process:device/verify_health
+    filesystem_policy:
+      workspace_access: {mode: read_only}
+    network: {mode: none}
+    with: {}
+  - id: report
+    uses: process:device/report
+    filesystem_policy:
+      workspace_access: {mode: read_only}
+    network: {mode: none}
+    with: {}

@@ -28,6 +28,14 @@ FIXTURES = {
 }
 # Managed count and SHA-256 of every expanded call, including offline actions.
 KNOWN = {
+    "device_recovery": (
+        0,
+        "584a99f9949dce4db1c707ac837ea37e6a9e1564c19bb2ba2cad925d84c073af",
+    ),
+    "device_evidence": (
+        0,
+        "986467a29c245461aa4a33f3f52c85c614a3dd6de34bb2934b13ae0032f8e9b0",
+    ),
     "device_diagnostics": (
         0,
         "4fdfc2902ff1fbc78c46e5ee4b04d2b177ad5d1157c613657fd9d6e5e0c857fb",

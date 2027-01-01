@@ -809,6 +809,12 @@ FIXTURE_POLICIES = {
     "device_approval": (
         "58c27c807bd41768224b0fb484bb05dd58e7dc02b1d105c94b2a1ca566f81cb0"
     ),
+    "device_recovery": (
+        "cb1b5645378e92c5ee0a4c108907e9621de1e23bb93fdb2cb0a03d105e3922a6"
+    ),
+    "device_evidence": (
+        "99175ff843c0571df88fb9c47774c31acf6327057f4931f108e3eb952a57e232"
+    ),
     "edge_fault_advisory": (
         "a74978847e26593088c2cfc39bbce235feb5f6e32157abcb58b7cd4ab431cd0c"
     ),

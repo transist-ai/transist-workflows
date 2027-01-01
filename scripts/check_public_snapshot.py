@@ -19,6 +19,8 @@ EXAMPLES = {
     "device_health",
     "device_diagnostics",
     "device_approval",
+    "device_recovery",
+    "device_evidence",
     "hotfix_ticket_delivery",
 }
 ROOT_FILES = {

@@ -49,6 +49,8 @@ INVENTORY = {
     "device_health": "installed read-only health checks on two simulated devices",
     "device_diagnostics": "installed healthy and failed diagnostic routes",
     "device_approval": "installed synthetic restart approval and rejection",
+    "device_recovery": "installed approval and same-run verification retry",
+    "device_evidence": "installed report retained after device changes",
 }
 TEXT = "  diagnostic café\r\nsecond line ☃\n\n"
 ANSWER = "AI agent plugin canary: OK."
@@ -1208,6 +1210,12 @@ def main(argv: list[str] | None = None) -> int:
                 from installed_device import approval, diagnostics
 
                 {"device_diagnostics": diagnostics, "device_approval": approval}[name](
+                    binary, args.plugins_dir, base.resolve()
+                )
+            elif name in {"device_recovery", "device_evidence"}:
+                from installed_device_recovery import evidence, recovery
+
+                {"device_recovery": recovery, "device_evidence": evidence}[name](
                     binary, args.plugins_dir, base.resolve()
                 )
             else:

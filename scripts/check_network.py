@@ -36,6 +36,10 @@ KNOWN = {
         35,
         "9583fee05d4cd5f7be1fe2de1ea1f752d71cfe2064422f63a3dfd2fe4d8500dc",
     ),
+    "device_health": (
+        0,
+        "d2cad403ef6d227f85c9a441ac360c27551cad02f936f6fda4a9de1d73bfe328",
+    ),
     "edge_fault_advisory": (
         1,
         "29baedfbd0c3a7e8a5ef38f6f7e65957a31cb1313f2889a5bdd79a636a3e10a9",

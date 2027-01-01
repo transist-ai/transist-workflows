@@ -800,6 +800,9 @@ FIXTURE_POLICIES = {
     "cursor_ticket_delivery": (
         "ae857d69b3114804591dd9731fc6c6a715392483eb9fe5aacadf2df3a4ee757a"
     ),
+    "device_health": (
+        "742745f598c8fc54d491def3ac1b8f2fbec93b244d06cad8c42a402701a70778"
+    ),
     "edge_fault_advisory": (
         "a74978847e26593088c2cfc39bbce235feb5f6e32157abcb58b7cd4ab431cd0c"
     ),
@@ -968,7 +971,7 @@ def check_version(binary: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Validate four public examples and report sanitized static outcomes."""
+    """Validate public examples and report sanitized static outcomes."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transist", required=True, type=Path)
     parser.add_argument("--plugins-dir", required=True, type=Path)

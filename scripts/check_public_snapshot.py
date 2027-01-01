@@ -16,6 +16,7 @@ EXAMPLES = {
     "edge_fault_advisory",
     "ai_agent_plugins_canary",
     "cursor_ticket_delivery",
+    "device_health",
     "hotfix_ticket_delivery",
 }
 ROOT_FILES = {

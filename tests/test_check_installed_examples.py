@@ -482,7 +482,7 @@ class InstalledCheckerTests(unittest.TestCase):
                                 checker.executable(Path("/bin/sh"), identity)
 
     def test_inventory_and_repeatable_selection(self) -> None:
-        """Both introductory examples run once; all four maintained roots are named."""
+        """Repeated selections run once; all maintained roots are named."""
         self.assertEqual(
             set(checker.INVENTORY),
             {
@@ -490,6 +490,7 @@ class InstalledCheckerTests(unittest.TestCase):
                 "ai_agent_plugins_canary",
                 "cursor_ticket_delivery",
                 "hotfix_ticket_delivery",
+                "device_health",
             },
         )
         self.assertEqual(
@@ -502,6 +503,7 @@ class InstalledCheckerTests(unittest.TestCase):
         self.assertEqual(
             checker.select(["hotfix_ticket_delivery"]), ["hotfix_ticket_delivery"]
         )
+        self.assertEqual(checker.select(["device_health"] * 2), ["device_health"])
         self.assertTrue(all(checker.INVENTORY.values()))
         with self.assertRaises(checker.CheckError):
             checker.select(["unmaintained"])
@@ -693,7 +695,7 @@ class InstalledCheckerTests(unittest.TestCase):
         )
 
     def test_repository_arguments_and_no_unfiltered_false_pass(self) -> None:
-        """Unfiltered dispatch includes all four; required-runner failures propagate."""
+        """Unfiltered dispatch covers the inventory; runner failures propagate."""
         with tempfile.TemporaryDirectory() as directory:
             args = [
                 "--transist",
@@ -717,16 +719,22 @@ class InstalledCheckerTests(unittest.TestCase):
                 io.StringIO()
             ), patch(
                 "check_authoring_fixtures.run_all"
-            ) as authoring:
+            ) as authoring, patch(
+                "installed_device.health"
+            ) as device:
                 self.assertEqual(
                     checker.main(args + ["--example", "edge_fault_advisory"] * 2), 0
                 )
                 edge.assert_called_once()
                 authoring.assert_not_called()
+                device.assert_not_called()
                 self.assertEqual(checker.main(args), 0)
                 authoring.assert_called_once()
                 self.assertEqual(edge.call_count, 2)
                 canary.assert_called_once()
+                device.assert_called_once_with(
+                    Path("/bin/sh"), Path(directory), Path(directory).resolve()
+                )
                 self.assertEqual(
                     [call.args[-1] for call in delivery.call_args_list],
                     ["cursor_ticket_delivery", "hotfix_ticket_delivery"],
@@ -752,9 +760,11 @@ class InstalledCheckerTests(unittest.TestCase):
                     ],
                 )
                 authoring.assert_called_once()
+                self.assertEqual(device.call_count, 1)
                 delivery.reset_mock()
                 self.assertEqual(checker.main(args + ["--standalone-only"]), 0)
                 self.assertEqual(authoring.call_count, 2)
+                self.assertEqual(device.call_count, 2)
                 self.assertEqual(
                     [call.kwargs for call in delivery.call_args_list],
                     [{"signoff_admin": None}, {"signoff_admin": None}],
@@ -764,6 +774,9 @@ class InstalledCheckerTests(unittest.TestCase):
                     checker.main(args + ["--example", "cursor_ticket_delivery"]), 1
                 )
                 delivery.side_effect = None
+                device.side_effect = checker.CheckError("device fixture failed")
+                self.assertEqual(checker.main(args + ["--example", "device_health"]), 1)
+                device.side_effect = None
                 authoring.side_effect = checker.CheckError("authoring fixture failed")
                 self.assertEqual(checker.main(args), 1)
 

@@ -949,6 +949,8 @@ def service(workflow: str) -> Iterator[http.server.ThreadingHTTPServer]:
 class DeliveryDriver(Driver):
     """Retain runner ownership and inspect the actual nested run tree."""
 
+    settlement_timeout = 180
+
     def __init__(
         self,
         binary: Path,
@@ -1022,7 +1024,7 @@ class DeliveryDriver(Driver):
 
     def wait(self, name: str) -> dict:
         """Wait for current durable state and actual runner exit together."""
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + self.settlement_timeout
         path = self.home / "runs" / ("run_" + name) / "state.json"
         while time.monotonic() < deadline:
             if not path.exists():
@@ -1036,7 +1038,9 @@ class DeliveryDriver(Driver):
             if state["status"] in TERMINAL | {"blocked"} and not self.running():
                 return json.loads(self.cli("runs", "show", name).stdout)
             time.sleep(0.1)
-        raise ValueError("full delivery segment did not settle within 180 seconds")
+        raise ValueError(
+            f"installed run did not settle within {self.settlement_timeout} seconds"
+        )
 
     def cancel_for_recovery(self, name: str, before: dict, path: Path) -> None:
         """Publicly cancel running synthetic work and retain eligibility proof."""

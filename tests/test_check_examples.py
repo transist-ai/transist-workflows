@@ -563,7 +563,7 @@ class ExampleCheckerTests(unittest.TestCase):
                         "fixture",
                     )
 
-    def test_missing_fourth_example_reports_incomplete(self) -> None:
+    def test_missing_examples_report_incomplete(self) -> None:
         """Missing examples do not silently reduce the validation set."""
         examples = self.root / "examples"
         examples.mkdir()
@@ -587,8 +587,9 @@ class ExampleCheckerTests(unittest.TestCase):
             output = io.StringIO()
             with contextlib.redirect_stderr(output):
                 self.assertEqual(checker.main(arguments), 1)
-            self.assertEqual(validate.call_count, 4)
-            self.assertEqual(output.getvalue().count("incomplete"), 4)
+            self.assertEqual(validate.call_count, 5)
+            self.assertEqual(output.getvalue().count("incomplete"), 5)
+            self.assertIn("device_health: incomplete", output.getvalue())
 
     def test_cleanup_actions_and_assets_are_checked(self) -> None:
         """Cleanup cannot introduce an unpinned action or an unchecked prompt asset."""

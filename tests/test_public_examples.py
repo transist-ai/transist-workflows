@@ -39,6 +39,26 @@ class PublicExamplesTests(unittest.TestCase):
                 }
                 self.assertTrue(required.issubset(sample))
 
+    def test_device_health_inventory_and_authority(self) -> None:
+        """Keep the one-action example read-only and bound to its required input."""
+        example = ROOT / "examples/device_health"
+        self.assertIn(example.name, checker.EXAMPLES)
+        self.assertIn(example.name, checker.FIXTURE_POLICIES)
+        definition, pins, actions = checker.inspect_graph(example / "workflow.yaml")
+        self.assertEqual(definition["version"], "0.1.0")
+        self.assertEqual(pins, {"device": "0.1.0"})
+        self.assertEqual(actions, ["process:device/health"])
+        self.assertEqual(set(definition["inputs"]), {"repo_path"})
+        self.assertEqual(definition["inputs"]["repo_path"]["type"], "string")
+        self.assertIs(definition["inputs"]["repo_path"]["required"], True)
+        self.assertEqual(
+            definition["workspace"],
+            {"path": "{{inputs.repo_path}}", "access": "read_only"},
+        )
+        self.assertNotIn("filesystem_policy", definition)
+        self.assertEqual(definition["steps"][0]["with"], {})
+        self.assertFalse(definition.get("cleanup"))
+
     def _offline_modules(self, name: str, extra: set[str]) -> dict[str, str]:
         """Check the delivery boundary and return versions of narrowed modules."""
         owner = ROOT / "examples" / name

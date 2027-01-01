@@ -47,6 +47,8 @@ INVENTORY = {
     "cursor_ticket_delivery": "full installed delivery graph + deterministic providers",
     "hotfix_ticket_delivery": "full installed hotfix graph + deterministic providers",
     "device_health": "installed read-only health checks on two simulated devices",
+    "device_diagnostics": "installed healthy and failed diagnostic routes",
+    "device_approval": "installed synthetic restart approval and rejection",
 }
 TEXT = "  diagnostic café\r\nsecond line ☃\n\n"
 ANSWER = "AI agent plugin canary: OK."
@@ -1202,6 +1204,12 @@ def main(argv: list[str] | None = None) -> int:
                 from installed_device import health
 
                 health(binary, args.plugins_dir, base.resolve())
+            elif name in {"device_diagnostics", "device_approval"}:
+                from installed_device import approval, diagnostics
+
+                {"device_diagnostics": diagnostics, "device_approval": approval}[name](
+                    binary, args.plugins_dir, base.resolve()
+                )
             else:
                 {"edge_fault_advisory": edge, "ai_agent_plugins_canary": canary}[name](
                     binary, args.plugins_dir, base.resolve()

@@ -28,6 +28,14 @@ FIXTURES = {
 }
 # Managed count and SHA-256 of every expanded call, including offline actions.
 KNOWN = {
+    "device_diagnostics": (
+        0,
+        "4fdfc2902ff1fbc78c46e5ee4b04d2b177ad5d1157c613657fd9d6e5e0c857fb",
+    ),
+    "device_approval": (
+        0,
+        "e6445174474dbef5f38e4de232ff372edfb898b2a2a2e727773068d718498d01",
+    ),
     "ai_agent_plugins_canary": (
         6,
         "47dfb2ee85014f56124b94afa969bac41ecbbe99beeeaf40b55d6ab58db1d541",

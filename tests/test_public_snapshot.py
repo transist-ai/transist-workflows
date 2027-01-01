@@ -61,6 +61,10 @@ class SnapshotTests(unittest.TestCase):
             "examples/device_health/workflow.yaml",
             "examples/device_health/inputs.example.yaml",
             "examples/device_health/explanation.txt",
+            "examples/device_diagnostics/workflow.yaml",
+            "examples/device_diagnostics/explanation.txt",
+            "examples/device_approval/workflow.yaml",
+            "examples/device_approval/explanation.txt",
         ]
         names += [f"examples/{name}/inputs.example.yaml" for name in gate.EXAMPLES]
         for name in names:

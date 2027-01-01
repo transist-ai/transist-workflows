@@ -164,6 +164,26 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "baseline mismatch"):
             net.ratchet(name, graph)
 
+    def test_step_four_networks_match_reviewed_baselines(self) -> None:
+        """Keep both new graphs offline and reject changes to the baselines."""
+        for name, actions in (
+            ("device_diagnostics", ["health", "diagnose"]),
+            ("device_approval", ["diagnose", "restart_service", "verify_health"]),
+        ):
+            with self.subTest(example=name):
+                graph = net.calls(ROOT / "examples" / name / "workflow.yaml")
+                self.assertEqual(
+                    [call.action for call in graph.values()],
+                    [f"process:device/{action}" for action in actions],
+                )
+                self.assertTrue(
+                    all(call.network["mode"] == "none" for call in graph.values())
+                )
+                net.ratchet(name, graph)
+                next(iter(graph.values())).network["mode"] = "loopback"
+                with self.assertRaisesRegex(ValueError, "baseline mismatch"):
+                    net.ratchet(name, graph)
+
     def test_unexpected_runtime_results(self) -> None:
         """Reject older runtime success, unrelated errors and extra diagnostics."""
         with tempfile.TemporaryDirectory() as directory:

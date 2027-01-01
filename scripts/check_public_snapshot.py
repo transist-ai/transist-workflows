@@ -17,6 +17,8 @@ EXAMPLES = {
     "ai_agent_plugins_canary",
     "cursor_ticket_delivery",
     "device_health",
+    "device_diagnostics",
+    "device_approval",
     "hotfix_ticket_delivery",
 }
 ROOT_FILES = {

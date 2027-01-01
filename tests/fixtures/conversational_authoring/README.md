@@ -1,6 +1,6 @@
 # Conversational authoring fixtures
 
-Three synthetic authoring tasks, separately registered from the four maintained
+Three synthetic authoring tasks, separately registered from the nine maintained
 `EXAMPLES` roots. Their canonical inventory and mandatory scenarios are in
 `scripts/check_authoring_fixtures.py`. The unfiltered installed-example runner
 also requires this whole inventory; no missing prerequisite is a skip. Use the

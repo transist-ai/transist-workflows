@@ -14,6 +14,17 @@ import check_examples as checker  # noqa: E402
 class PublicExamplesTests(unittest.TestCase):
     """Guard self-contained examples without any adapters or service credentials."""
 
+    def test_device_plugin_revision_matches_ci_and_docs(self) -> None:
+        """Keep the published Device source revision aligned across surfaces."""
+        revision = "16ad782e9cfc5f198b7e0376b8d91704e623bf4b"
+        ci = yaml.safe_load((ROOT / ".github/workflows/validate.yml").read_text())
+        self.assertEqual(
+            ci["jobs"]["cursor-acceptance"]["env"]["PLUGINS_REV"], revision
+        )
+        for path in ("docs/compatibility.md", "docs/device-showcase.md"):
+            with self.subTest(path=path):
+                self.assertIn(revision, (ROOT / path).read_text())
+
     def test_all_examples_have_consistent_graphs(self) -> None:
         """Every catalog entry has a valid asset graph and fictitious input sample."""
         for name in sorted(checker.EXAMPLES):

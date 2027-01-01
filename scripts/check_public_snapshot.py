@@ -33,6 +33,7 @@ ROOT_FILES = {
 }
 DOC_FILES = {
     "docs/compatibility.md",
+    "docs/device-showcase.md",
     "docs/governed-use.md",
     "docs/validation.md",
     "docs/publication.md",

@@ -194,7 +194,7 @@ python3 -B scripts/check_public_snapshot.py --list
 gitleaks dir --redact --no-banner "$EXPORT"
 ```
 
-The unfiltered installed runner must complete four examples **and** three authoring
+The unfiltered installed runner must complete nine examples **and** three authoring
 fixtures, including governed and standalone merge scenarios for both delivery
 workflows. Require all registered scenarios, zero required
 skips, deterministic explanation comparisons and resource teardown. Restore normal

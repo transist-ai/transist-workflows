@@ -4,7 +4,7 @@ Self-contained example workflows for the [Transist runtime](https://github.com/t
 These are reviewed **authored sources**, not a signed workflow distribution.
 Examples use Apache-2.0; the runtime is a separate MPL-2.0 project.
 
-All four examples target [Transist v0.3.0](https://github.com/transist-ai/transist/releases/tag/v0.3.0)
+The examples target [Transist v0.3.0](https://github.com/transist-ai/transist/releases/tag/v0.3.0)
 and the [pinned plugin catalog](docs/compatibility.md). See [validation](docs/validation.md)
 for offline results and the remaining acceptance checks.
 Workflows and modules use independent versions. This repository does not publish
@@ -12,6 +12,8 @@ GitHub Releases; use a commit SHA to select an exact source snapshot. See
 [catalog maintenance](docs/publication.md).
 
 ## Examples
+
+Try the five offline simulated device workflows in the [Device showcase](docs/device-showcase.md).
 
 | Example | Demonstrates | Requirements and effects |
 | --- | --- | --- |
@@ -37,7 +39,7 @@ Missing integrations must be reported, not invented or hidden in unrestricted sh
 [Conversational authoring fixtures](tests/fixtures/conversational_authoring/README.md)
 provide three executable synthetic tasks and recorded assistant walkthroughs:
 diagnostic advisory, approved draft publication and its two-approval revision.
-They are registered tests, separate from the four maintained examples. Their
+They are registered tests, separate from the nine maintained examples. Their
 dedicated runner uses real selected plugin packages with fake model/publication
 peers. It is also mandatory in the unfiltered installed runner. Current acceptance
 status is in [validation](docs/validation.md). Synthetic decisions do not claim
@@ -70,11 +72,11 @@ versions. Published versioned payloads are immutable: changed bytes need a new
 version and, for signed packages, a new signature. Schema identifiers remain
 `transist.flow.v1` and `transist.module.v1`. See [scripts/README.md](scripts/README.md)
 for validation.
-The narrowed publication gate checks all four example sources on native macOS.
-Its recorded results predate the current canary target and are historical
+The narrowed publication gate checked the previous four example sources on native
+macOS. Its recorded results predate the current canary target and are historical
 evidence, not validation of additional providers or current bytes.
-Full installed coverage of four examples and three authoring fixtures on both
-platforms remains deferred, not passed.
+Full installed coverage of nine examples and three authoring fixtures remains
+pending, not passed.
 See [validation](docs/validation.md) for observed results and
 [compatibility](docs/compatibility.md) for exact published dependency identities.
 Use fresh disposable homes; historical signed packages do not validate these bytes.
@@ -122,8 +124,8 @@ and execution are separate operations.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tests, safety and DCO sign-off.
 [Validation tooling](scripts/README.md) documents offline checks and the
-current-content publication gate. PR CI runs static checks and a focused macOS
-installed Cursor retry test. A separate `main-dco` check verifies new commits
+current-content publication gate. PR CI runs static checks and focused macOS
+installed Cursor and device tests. A separate `main-dco` check verifies new commits
 after pushes to `main`. Full native validation is a separate maintainer gate.
 Follow [publication](docs/publication.md) to export
 only approved source; never copy development history or local state.

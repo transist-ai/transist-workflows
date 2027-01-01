@@ -23,7 +23,7 @@ reading its contents. `--list` emits no inclusion list on failure. Diagnostics
 name safe allowed public paths; rejected or sensitive paths use opaque candidate
 IDs. Sensitive source matches are never exposed.
 Only the explicitly allowed root files, enumerated public documents, CI/template files,
-scripts, tests, and four example trees can enter the reviewed snapshot. Relative
+scripts, tests, and nine example trees can enter the reviewed snapshot. Relative
 Markdown links must resolve to files or directories represented in that snapshot.
 The gate is a content review aid, not proof that arbitrary secrets are absent.
 
@@ -56,7 +56,7 @@ manifests to match their pins. Validation of a later release requires its exact
 dependencies and fresh evidence; a rejection is not a passing check.
 Cleanup actions/assets and module-call step IDs participate in graph checks.
 Use repeatable `--example <name>` to check a subset; missing selected roots still
-fail. Without that option all four named roots are required.
+fail. Without that option all nine named roots are required.
 
 Synthetic negative/version-policy fixtures exercise invalid metadata and inexact
 pins; the third-party `v1.0.0` requirement in the negative stdlib-only Ollama build
@@ -128,12 +128,12 @@ or build record. Delivery sign-off tests use the matching admin binary
 and disposable publisher and reviewer keys. The keys are created outside the
 fixture runtime home and deleted when the fixture closes.
 
-The finite inventory registers required runners for all four maintained examples.
+The finite inventory registers required runners for all nine maintained examples.
 Repeated selectors run once; unknown/missing runners and failed scenarios return
 nonzero. `--list` reports inventory only, never execution success. During Step 10
 both delivery examples were selected separately. Current acceptance is recorded in
 [validation](../docs/validation.md). The required **unfiltered** command covers all
-four examples plus all three authoring fixtures. For v0.3.0, see the
+nine examples plus all three authoring fixtures. For v0.3.0, see the
 [managed dispatch platforms](../docs/compatibility.md#managed-dispatch-platforms);
 historical Linux ARM64 fixtures do not establish managed support. To run
 the full gate, omit every `--example` selector from the command above. Selected runs
@@ -144,7 +144,7 @@ Run just the merge sign-off scenarios with `--signoff-only`. Add
 one workflow. The unfiltered run includes the sign-off scenarios for both.
 
 For key-free validation, use `--standalone-only` without `--example`.
-It runs all four examples and the three authoring fixtures, including the
+It runs all nine examples and the three authoring fixtures, including the
 standalone sign-off skip assertions. It checks the admin binary version but
 never creates keys or signs packages. Governed sign-off remains a separate
 requirement for full acceptance.
